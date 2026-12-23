@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#edf4ff">
+<title>扫码确认 · 青禾</title>
+<style>
+  :root {
+    --ink: #172033;
+    --muted: #62708a;
+    --soft: #edf4ff;
+    --line: rgba(79, 121, 190, .16);
+    --blue: #2467d6;
+    --blue-deep: #1454ba;
+    --ok: #12805c;
+    --ok-bg: #e8f7f0;
+    --warn: #8a5b00;
+    --warn-bg: #fff6dd;
+    --fail: #b62e2e;
+    --fail-bg: #fff0ef;
+    --card: rgba(255, 255, 255, .88);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: #edf4ff; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(600px 390px at 100% -10%, #cfe3ff 0%, rgba(207, 227, 255, 0) 68%),
+      radial-gradient(540px 420px at -20% 37%, #dff0ff 0%, rgba(223, 240, 255, 0) 65%),
+      linear-gradient(180deg, #f3f8ff 0%, #e8f1ff 46%, #f6f9ff 100%);
+  }
+  .page { max-width: 516px; margin: 0 auto; padding: 0 18px 40px; }
+  .topbar {
+    height: 54px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; letter-spacing: .02em;
+  }
+  .hero { padding: 20px 6px 10px; }
+  .brandrow { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 10px; color: white; font-weight: 800; font-size: 19px;
+    background: linear-gradient(145deg, #1b4fb0, #2a7de9); box-shadow: 0 6px 15px rgba(42, 125, 233, .26);
+  }
+  .brand-name { font-size: 15px; font-weight: 800; letter-spacing: .01em; }
+  .kicker { margin-top: 28px; color: var(--blue); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+  h1 { margin: 9px 0 0; font-size: 37px; line-height: 1.22; letter-spacing: -.04em; font-weight: 850; }
+  .lead { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+  .target {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 13px 15px; margin: 20px 0 0;
+    background: rgba(255, 255, 255, .74); border: 1px solid var(--line); border-radius: 16px;
+  }
+  .target small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+  .target strong { font-size: 14px; font-weight: 700; }
+  .target .checkmark { color: var(--ok); font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .banner {
+    margin-top: 14px; padding: 11px 13px; border-radius: 12px; font-size: 12px; line-height: 1.65;
+    border: 1px solid transparent;
+  }
+  .banner-ok { color: var(--ok); background: var(--ok-bg); border-color: rgba(18,128,92,.18); }
+  .banner-warn { color: var(--warn); background: var(--warn-bg); border-color: rgba(138,91,0,.16); }
+  .banner-fail { color: var(--fail); background: var(--fail-bg); border-color: rgba(182,46,46,.16); }
+  .steps { margin-top: 16px; display: grid; gap: 12px; }
+  .step {
+    position: relative; padding: 18px 16px 17px 60px; border-radius: 20px;
+    border: 1px solid var(--line); background: var(--card);
+    box-shadow: 0 10px 28px rgba(54, 96, 157, .07);
+    transition: border-color .2s, opacity .2s, box-shadow .2s;
+  }
+  .step.is-locked { opacity: .62; }
+  .step .num {
+    position: absolute; left: 16px; top: 19px; width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #8b9bbb; background: #edf2fa;
+    border: 1px solid rgba(110, 135, 177, .16);
+  }
+  .step h2 { margin: 0; font-size: 17px; font-weight: 740; letter-spacing: -.02em; }
+  .step p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .step .note { min-height: 20px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+  .step .detail { display: none; margin-top: 7px; color: #3c557e; font-size: 11px; }
+  .step.is-done .num { color: #fff; background: var(--ok); border-color: transparent; }
+  .step.is-done .num::after { content: "✓"; font-size: 15px; }
+  .step.is-done .num { font-size: 0; }
+  .step.is-fail .num { color: #fff; background: var(--fail); border-color: transparent; }
+  .step.is-running .num { color: var(--blue); background: #e1edff; animation: pulse 1.15s ease-in-out infinite; }
+  .step.is-done .note { color: var(--ok); font-weight: 650; }
+  .step.is-fail .note { color: var(--fail); word-break: break-word; }
+  .step.is-running .note { color: var(--blue); }
+  .step.is-done .detail, .step.is-running .detail { display: block; }
+  .step.is-done { border-color: rgba(18,128,92,.23); }
+  @keyframes pulse { 50% { opacity: .5; } }
+  .primary {
+    width: 100%; margin-top: 12px; border: 0; border-radius: 13px;
+    padding: 13px 14px; color: #fff; font-size: 14px; font-weight: 750; cursor: pointer;
+    background: linear-gradient(135deg, #2c7df0 0%, #1a5fce 100%);
+    box-shadow: 0 8px 18px rgba(36, 103, 214, .25);
+    transition: opacity .2s, transform .15s, box-shadow .2s;
+  }
+  .primary:active:not(:disabled) { transform: translateY(1px); }
+  .primary:disabled { opacity: .54; box-shadow: none; cursor: default; }
+  .primary.is-done { background: #e8f7f0; color: var(--ok); box-shadow: none; }
+  .secondary {
+    width: 100%; margin-top: 12px; border: 1px solid rgba(36, 103, 214, .25); border-radius: 13px;
+    padding: 12px 14px; color: var(--blue); background: rgba(255,255,255,.7);
+    font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .donecard {
+    margin-top: 16px; padding: 20px 16px; text-align: center; border-radius: 20px;
+    background: linear-gradient(160deg, #effaf4, #e9f4ff); border: 1px solid rgba(18,128,92,.18);
+  }
+  .donecard .big { font-size: 21px; font-weight: 800; color: var(--ok); }
+  .donecard p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .foot { margin-top: 18px; color: #8391a8; font-size: 11px; line-height: 1.8; text-align: center; }
+  .hidden { display: none !important; }
+  @media (max-width: 390px) { h1 { font-size: 32px; } .step { padding-left: 56px; } }
+</style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">扫码确认</div>
+    <header class="hero">
+      <div class="brandrow">
+        <span class="brand-mark">Q</span>
+        <span class="brand-name">青禾</span>
+      </div>
+      <div class="kicker">扫码确认</div>
+      <h1>授权设备，<br>再登录账号</h1>
+      <p class="lead">只扫这一次。先授权当前手机，再用这台手机上的今日校园登录；电脑端会自动添加账号，无需填写学号和密码。</p>
+      <div id="targetCard" class="target hidden">
+        <div><small>本次添加到</small><strong id="schoolName">—</strong></div>
+        <span class="checkmark">已识别学校</span>
+      </div>
+      <div id="banner" class="banner hidden" role="alert"></div>
+    </header>
+
+    <section class="steps">
+      <section id="step1" class="step">
+        <span class="num">01</span>
+        <h2>授权当前设备</h2>
+        <p>为了避免您当前设备下次无法正常使用，需要先授权当前设备。</p>
+        <div id="deviceDetail" class="detail"></div>
+        <div id="step1Note" class="note">点击下方按钮授权，授权不会离开本机</div>
+        <button id="deviceBtn" class="primary" type="button" disabled>授权当前设备</button>
+      </section>
+
+      <section id="step2" class="step is-locked">
+        <span class="num">02</span>
+        <h2>登录账号</h2>
+        <p>使用这台手机上已登录的今日校园账号，完成一次本人确认。成功后会自动识别学号。</p>
+        <div id="step2Note" class="note">请先完成上一步</div>
+        <button id="loginBtn" class="primary" type="button" disabled>登录账号</button>
+      </section>
+    </section>
+
+    <section id="doneCard" class="donecard hidden">
+      <div class="big">登录信息已提交</div>
+      <p>可以关闭本页了。请回到电脑端，账号会自动出现在列表中，<br>并带上设备信息和学号。</p>
+    </section>
+
+    <p id="bridgeNote" class="foot">正在准备… 请确认你是用「今日校园」扫一扫打开的这张二维码。</p>
+  </main>
+  <script src="/scan-add.js"></script>
+</body>
+</html>

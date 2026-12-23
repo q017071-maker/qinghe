@@ -1,0 +1,418 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/* =========================================================
+   设计令牌 —— 「灰画布 + 白卡浮层 + 唯一彩色」
+   层级全部由中性灰阶承担；唯一彩色（翡翠绿）只表示「成功/就绪」，
+   不做装饰。色彩越少，状态色越能一眼被认出来。
+   ========================================================= */
+
+:root {
+  /* 画布（壳层）与面板（内容层）分离：面板才是「纸」 */
+  --canvas: #f7f8fa;
+  --background: #ffffff;
+  --foreground: #0f1115;
+  --card: #ffffff;
+  --card-foreground: #0f1115;
+  --popover: #ffffff;
+  --popover-foreground: #0f1115;
+
+  /* 次级底：卡片内的信息格、筛选胶囊底、输入框底 */
+  --subtle: #f1f3f5;
+
+  /* 主色即「近黑」：实心按钮用深中性色，彩色留给状态 */
+  --primary: #111318;
+  --primary-foreground: #ffffff;
+  --primary-hover: #26282e;
+  --primary-active: #000000;
+  --primary-soft: #f4f5f7;
+  --primary-border: #e3e4e9;
+
+  --secondary: #f4f5f7;
+  --secondary-foreground: #0f1115;
+  --muted: #f4f5f7;
+  --muted-foreground: #6b7280;
+  --accent: #f4f5f7;
+  --accent-foreground: #0f1115;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+
+  /* 唯一的彩色强调：翡翠绿（成功 = 就绪 = 已签到） */
+  --brand: #10b981;
+  --brand-soft: #ecfdf5;
+
+  /* 语义状态（底色 / 文字 / 边框 三件套） */
+  --success: #10b981;
+  --success-soft: #ecfdf5;
+  --success-text: #047857;
+  --success-border: #a7f3d0;
+
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --warning-text: #92400e;
+  --warning-border: #fde68a;
+
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+  --danger-text: #9f1239;
+  --danger-border: #fecdd3;
+
+  --border: #e6e7eb;
+  --border-strong: #d3d5db;
+  --input: #e6e7eb;
+  --ring: #10b981;
+
+  --chart-1: #10b981;
+  --chart-2: #0f1115;
+  --chart-3: #d97706;
+  --chart-4: #e11d48;
+  --chart-5: #9ca3af;
+
+  /* 侧边栏直接坐在画布上：同色、无边框 */
+  --sidebar: #f7f8fa;
+  --sidebar-foreground: #0f1115;
+  --sidebar-primary: #10b981;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #0f1115;
+  --sidebar-border: #e6e7eb;
+  --sidebar-ring: #10b981;
+
+  --radius: 0.75rem;
+
+  --shadow-l1: 0 1px 2px 0 rgb(15 17 21 / 0.04), 0 1px 1px 0 rgb(15 17 21 / 0.03);
+  --shadow-l2: 0 6px 16px -6px rgb(15 17 21 / 0.1), 0 2px 6px -2px rgb(15 17 21 / 0.05);
+  --shadow-l3: 0 18px 40px -12px rgb(15 17 21 / 0.14), 0 6px 14px -6px rgb(15 17 21 / 0.06);
+  /* 内容面板浮在画布上的那一层 */
+  --shadow-sheet: 0 1px 2px 0 rgb(15 17 21 / 0.04), 0 16px 40px -20px rgb(15 17 21 / 0.12);
+}
+
+.dark {
+  --canvas: #0e1015;
+  --background: #161922;
+  --foreground: #ededf0;
+  --card: #161922;
+  --card-foreground: #ededf0;
+  --popover: #1a1e28;
+  --popover-foreground: #ededf0;
+
+  --subtle: #1e222d;
+
+  --primary: #ffffff;
+  --primary-foreground: #0e1015;
+  --primary-hover: #f4f5f7;
+  --primary-active: #d4d6dc;
+  --primary-soft: #1e222d;
+  --primary-border: #2a2f3a;
+
+  --secondary: #1e222d;
+  --secondary-foreground: #ededf0;
+  --muted: #1e222d;
+  --muted-foreground: #8e939c;
+  --accent: #222734;
+  --accent-foreground: #ededf0;
+  --destructive: #fb7185;
+  --destructive-foreground: #0e1015;
+
+  --brand: #34d399;
+  --brand-soft: #0b2a20;
+
+  --success: #34d399;
+  --success-soft: #052e24;
+  --success-text: #6ee7b7;
+  --success-border: #065f46;
+
+  --warning: #fbbf24;
+  --warning-soft: #2d1d05;
+  --warning-text: #fcd34d;
+  --warning-border: #92400e;
+
+  --danger: #fb7185;
+  --danger-soft: #2d0a13;
+  --danger-text: #fda4af;
+  --danger-border: #9f1239;
+
+  --border: #262b36;
+  --border-strong: #363c49;
+  --input: #262b36;
+  --ring: #34d399;
+
+  --chart-1: #34d399;
+  --chart-2: #ededf0;
+  --chart-3: #fbbf24;
+  --chart-4: #fb7185;
+  --chart-5: #8e939c;
+
+  --sidebar: #0e1015;
+  --sidebar-foreground: #ededf0;
+  --sidebar-primary: #34d399;
+  --sidebar-primary-foreground: #0e1015;
+  --sidebar-accent: #1a1e28;
+  --sidebar-accent-foreground: #ededf0;
+  --sidebar-border: #262b36;
+  --sidebar-ring: #34d399;
+
+  --shadow-l1: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 1px 1px 0 rgb(0 0 0 / 0.3);
+  --shadow-l2: 0 6px 16px -6px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.35);
+  --shadow-l3: 0 18px 40px -12px rgb(0 0 0 / 0.6), 0 6px 14px -6px rgb(0 0 0 / 0.4);
+  --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 16px 40px -20px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-subtle: var(--subtle);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-border: var(--primary-border);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
+  --color-warning-border: var(--warning-border);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
+  --color-danger-border: var(--danger-border);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 圆角刻度与 Tailwind 默认一致（sm4 / md6 / lg8 / xl12 / 2xl16）：
+     原型用的就是默认刻度，改基准会让全站控件比设计稿圆一圈。 */
+  --radius: 0.5rem;
+  /* 组件层局部覆盖：设计稿里按钮/输入框用 rounded-xl = 12px */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: "Geist Variable", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    height: 100%;
+    /* 页面本体不滚动：滚动只发生在内容区的 main 里。
+       否则 main 的细滚动条和文档的粗滚动条会同时出现并互相咬合。 */
+    overflow: hidden;
+  }
+  body {
+    @apply bg-canvas text-foreground;
+    height: 100%;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  /* 高度链：html → body → #root → SidebarProvider(h-full) → main。
+     缺了 #root 这一环时下游的 h-full 全部退化成 auto，
+      内容会把容器顶高、滚动落回文档层。 */
+  #root {
+    height: 100%;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+  /* 侧边栏选中项：白底浮起（画布上的「卡片」），而不是灰底填充 */
+  [data-slot="sidebar-menu-button"][data-active="true"] {
+    background: var(--sidebar-accent);
+    box-shadow: var(--shadow-l1);
+    color: var(--foreground);
+  }
+  [data-slot="sidebar-menu-button"][data-active="true"] svg {
+    color: var(--brand);
+  }
+}
+
+@layer utilities {
+  .tracking-headline {
+    letter-spacing: -0.03em;
+  }
+  .tracking-label {
+    letter-spacing: 0.06em;
+  }
+  .shadow-l1 {
+    box-shadow: var(--shadow-l1);
+  }
+  .shadow-l2 {
+    box-shadow: var(--shadow-l2);
+  }
+  .shadow-l3 {
+    box-shadow: var(--shadow-l3);
+  }
+  .shadow-sheet {
+    box-shadow: var(--shadow-sheet);
+  }
+}
+
+/* ---------- 滚动条 ---------- */
+
+/* 跨浏览器超细滚动条（标准 scrollbar-width 与 WebKit 双写），
+   去掉 Windows 上那条又粗又带箭头的默认滚动条 */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(156 163 175 / 0.35) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.thin-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgb(156 163 175 / 0.35);
+  border-radius: 9999px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgb(107 114 128 / 0.6);
+}
+
+/* 账号子列表底部柔和渐隐，暗示下方还能滚 */
+.sublist-fade-mask {
+  mask-image: linear-gradient(to bottom, black calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 14px), transparent 100%);
+}
+
+/* ---------- 状态脉冲点 ---------- */
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* 视图切换只淡入、不做垂直位移：位移会让整页在导航时「晃一下」 */
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.view-panel {
+  animation: fade-only 0.16s ease-out;
+}
+
+/* 弹窗打开时暂停背景里的常驻动画。
+   Radix 打开模态层会给 body 加 data-scroll-locked；这时页面已经被遮住，
+   继续跑脉冲点/六边形动画只会和弹窗的进场动画抢合成器，低端机上就是那一下掉帧。 */
+body[data-scroll-locked] .pulse-dot,
+body[data-scroll-locked] .hexagon-background,
+body[data-scroll-locked] .hexagon-accent {
+  animation-play-state: paused;
+}
+
+@keyframes hexagon-drift {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(2%, 1%, 0) scale(1.08);
+  }
+}
+
+@keyframes hexagon-pulse {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.hexagon-background {
+  animation: hexagon-drift 24s ease-in-out infinite alternate;
+}
+
+.hexagon-cell {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--foreground) 16%, transparent);
+  stroke-width: 1;
+}
+
+.hexagon-accent {
+  fill: color-mix(in srgb, var(--primary) 12%, transparent);
+  stroke: color-mix(in srgb, var(--primary) 30%, transparent);
+  stroke-width: 1;
+  animation: hexagon-pulse 7s ease-in-out infinite;
+}
+
+/* 尊重「减少动态效果」：常驻动画与脉冲一律停下，界面仍完整可用 */
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot,
+  .hexagon-background,
+  .hexagon-accent,
+  .view-panel {
+    animation: none !important;
+  }
+}
