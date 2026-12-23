@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Copyright (C) 2026 Qjrxy contributors
+     Copyright (C) 2026 Qinghe contributors -->
+<resources>
+    <color name="colorPrimary">#111318</color>
+    <color name="colorPrimaryDark">#111318</color>
+    <color name="colorAccent">#10B981</color>
+</resources>

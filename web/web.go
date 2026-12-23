@@ -63,6 +63,12 @@ func Handler() (http.Handler, error) {
 		if path == "" {
 			path = "index.html"
 		}
+		if path == "manifest.webmanifest" {
+			w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+		}
+		if path == "sw.js" {
+			w.Header().Set("Service-Worker-Allowed", "/")
+		}
 
 		// HTML 入口不做缓存，保证引用的资源指纹总是最新
 		if path == "index.html" || path == "device.html" || path == "scan-login.html" {

@@ -14,6 +14,7 @@
 - **调度计划**：按星期或指定日期自动执行，支持位置签到、查寝等类型。
 - **系统设置**：照片池、识别服务、访问模式等。
 - **多用户与次数控制**：仅管理员可在后台开通普通用户、设置剩余次数、增减/重置次数、封禁/解封、查看全体执行与次数记录；普通用户只能访问自己的数据。核心任务成功提交扣 1 次，失败或待核对自动退回，0 次仍可登录查看但不能执行核心任务。
+- **手机安装**：支持 PWA 安装到主屏幕，并提供已签名的 Android APK；详见 [手机安装与 Android APK](docs/MOBILE.md)。
 
 本仓库只包含源码、构建配置和测试。实际线上地址、服务器信息、运维记录与真实账号数据不随公开源码发布。
 
@@ -70,6 +71,10 @@ go build -buildvcs=false -trimpath -ldflags "-s -w" -o qjrxy.exe ./cmd/qingjin
 [GNU Affero General Public License v3.0](LICENSE)（`AGPL-3.0-or-later`），
 并保留上游说明 [README.upstream.md](README.upstream.md)。
 界面、协议实现和原有文档的版权归原作者与贡献者所有；原项目来源与致谢继续保留。
+
+## 手机安装
+
+安卓手机可以从 [Releases 安装包](https://github.com/q017071-maker/qinghe/releases/latest) 下载 APK；也可以直接用手机浏览器打开自己的青禾站点，通过浏览器的「安装应用 / 添加到主屏幕」安装 PWA。详细步骤与校验信息见 [手机安装与 Android APK](docs/MOBILE.md)。
 
 ## 免责声明
 

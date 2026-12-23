@@ -43,7 +43,7 @@ function userState(u: AdminUser): { text: string; className: string } {
 function UsageList({ records, empty }: { records: UsageRecord[]; empty: string }) {
   if (records.length === 0) return <p className="text-muted-foreground py-4 text-xs">{empty}</p>;
   return (
-    <div className="thin-scrollbar max-h-96 overflow-y-auto rounded-lg border border-border">
+    <div className="thin-scrollbar max-h-96 overflow-x-auto overflow-y-auto rounded-lg border border-border">
       <table className="w-full min-w-[720px] text-left text-xs">
         <thead className="bg-[color:var(--subtle)] text-muted-foreground">
           <tr>
@@ -80,7 +80,7 @@ function UsageList({ records, empty }: { records: UsageRecord[]; empty: string }
 function LogList({ logs, username }: { logs: RunLog[]; username: (id: number) => string }) {
   if (logs.length === 0) return <p className="text-muted-foreground py-4 text-xs">暂无执行记录</p>;
   return (
-    <div className="thin-scrollbar max-h-96 overflow-y-auto rounded-lg border border-border">
+    <div className="thin-scrollbar max-h-96 overflow-x-auto overflow-y-auto rounded-lg border border-border">
       <table className="w-full min-w-[800px] text-left text-xs">
         <thead className="bg-[color:var(--subtle)] text-muted-foreground">
           <tr>

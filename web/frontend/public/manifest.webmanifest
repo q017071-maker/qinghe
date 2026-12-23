@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "青禾 · 今日校园签到与查寝",
+  "short_name": "青禾",
+  "description": "青禾 — 今日校园签到、查寝与任务管理网页应用",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#111318",
+  "categories": ["productivity", "utilities"],
+  "license": "AGPL-3.0-or-later",
+  "copyright": "Copyright (C) 2026 Qjrxy contributors; Copyright (C) 2026 Qinghe contributors",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

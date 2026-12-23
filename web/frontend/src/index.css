@@ -251,6 +251,8 @@
     @apply bg-canvas text-foreground;
     height: 100%;
     overflow: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
     font-size: 14px;
     line-height: 20px;
   }
