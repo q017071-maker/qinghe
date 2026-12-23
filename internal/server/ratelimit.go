@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -75,11 +76,54 @@ func (l *rateLimiter) pruneLocked(now time.Time) {
 // 部署在反向代理后面时，所有请求的 IP 会退化为代理地址，
 // 此时限流退化为"按账号名"生效，仍然能挡住针对单账号的撞库。
 func authLimitKey(r *http.Request, username string) string {
+	return clientIP(r) + "|" + strings.ToLower(strings.TrimSpace(username))
+}
+
+// clientIP 只取 TCP 对端地址，不信任可伪造的 X-Forwarded-For。
+func clientIP(r *http.Request) string {
 	host := r.RemoteAddr
 	if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		host = h
 	}
-	return host + "|" + strings.ToLower(strings.TrimSpace(username))
+	return host
+}
+
+// withIPRateLimit 是公开敏感接口的按 IP 防刷限流。反代后所有请求会共享代理地址，
+// 仍能限制单实例的总体刷取速度。
+func withIPRateLimit(limiter *rateLimiter, scope string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if ok, wait := limiter.allow(scope+"|"+clientIP(r), time.Now()); !ok {
+			writeTooMany(w, wait)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// withUserRateLimit 必须放在 withUser（以及 requireAdmin）之后。
+func withUserRateLimit(limiter *rateLimiter, scope string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, err := requireUser(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		if ok, wait := limiter.allow(scope+"|"+strconv.FormatInt(user.ID, 10), time.Now()); !ok {
+			writeTooMany(w, wait)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// writeTooMany 同时给出 Retry-After，便于客户端遵守退避。
+func writeTooMany(w http.ResponseWriter, wait time.Duration) {
+	secs := int(wait.Seconds())
+	if secs < 1 {
+		secs = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(secs))
+	writeError(w, tooMany(wait))
 }
 
 // tooMany 构造 429 响应错误。

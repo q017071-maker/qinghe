@@ -25,6 +25,13 @@ type Server struct {
 	tokenTTL int
 	// 登录限流：5 次/分钟（按 IP + 账号名）。公开注册已关闭，不再有注册限流器。
 	loginLimiter *rateLimiter
+	// 其他关键入口的防刷限流；只做进程内基础防护，不改变业务接口语义。
+	loginIPLimiter    *rateLimiter
+	publicLimiter     *rateLimiter
+	userLimiter       *rateLimiter
+	taskRunLimiter    *rateLimiter
+	passwordLimiter   *rateLimiter
+	adminWriteLimiter *rateLimiter
 
 	// 单用户模式缓存的本地用户（懒加载，见 ensureSingleUser）。
 	singleOnce sync.Once
@@ -39,10 +46,16 @@ type Server struct {
 // New 创建 HTTP 服务。
 func New(svc *service.Service) *Server {
 	return &Server{
-		svc:          svc,
-		tokenTTL:     30,
-		loginLimiter: newRateLimiter(5, time.Minute),
-		done:         make(chan struct{}),
+		svc:               svc,
+		tokenTTL:          30,
+		loginLimiter:      newRateLimiter(5, time.Minute),
+		loginIPLimiter:    newRateLimiter(120, time.Minute),
+		publicLimiter:     newRateLimiter(120, time.Minute),
+		userLimiter:       newRateLimiter(600, time.Minute),
+		taskRunLimiter:    newRateLimiter(30, time.Minute),
+		passwordLimiter:   newRateLimiter(10, time.Minute),
+		adminWriteLimiter: newRateLimiter(120, time.Minute),
+		done:              make(chan struct{}),
 	}
 }
 
@@ -57,27 +70,27 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 
 	// ---- 公开接口 ----
 	mux.HandleFunc("GET /api/health", s.handleHealth)
-	mux.HandleFunc("GET /api/selftest", s.handleSelfTest)
-	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
-	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
+	mux.HandleFunc("GET /api/selftest", withIPRateLimit(s.publicLimiter, "selftest", s.handleSelfTest))
+	mux.HandleFunc("POST /api/auth/register", withIPRateLimit(s.publicLimiter, "register", s.handleRegister))
+	mux.HandleFunc("POST /api/auth/login", withIPRateLimit(s.loginIPLimiter, "login", s.handleLogin))
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
 	mux.HandleFunc("GET /api/schools", s.withUser(s.handleSchools))
 	mux.HandleFunc("GET /api/system/info", s.withUser(s.handleSystemInfo))
 	// 实时变更推送（SSE）：页面靠它做到「数据变了不用刷新」。
 	mux.HandleFunc("GET /api/events", s.withUser(s.handleEvents))
-	mux.HandleFunc("POST /api/auth/password", s.withUser(s.handleChangePassword))
-	mux.HandleFunc("POST /api/device/submit", s.handleDeviceSubmit)
+	mux.HandleFunc("POST /api/auth/password", s.withUser(withUserRateLimit(s.passwordLimiter, "password", s.handleChangePassword)))
+	mux.HandleFunc("POST /api/device/submit", withIPRateLimit(s.publicLimiter, "device-submit", s.handleDeviceSubmit))
 	// 扫码获取登录态：手机页凭票据读取目标账号、提交换到的学校票据。
 	// 三个端点都免登录——票据本身即授权，与 /api/device/submit 同一个模型。
-	mux.HandleFunc("GET /api/login-scan/info", s.handleScanLoginInfo)
-	mux.HandleFunc("POST /api/login-scan/submit", s.handleScanLoginSubmit)
+	mux.HandleFunc("GET /api/login-scan/info", withIPRateLimit(s.publicLimiter, "login-scan-info", s.handleScanLoginInfo))
+	mux.HandleFunc("POST /api/login-scan/submit", withIPRateLimit(s.publicLimiter, "login-scan-submit", s.handleScanLoginSubmit))
 	// 扫码页回传换票过程的诊断（原生桥请求不经过服务端，只能由页面自报）。
-	mux.HandleFunc("POST /api/login-scan/diag", s.handleScanLoginDiag)
+	mux.HandleFunc("POST /api/login-scan/diag", withIPRateLimit(s.publicLimiter, "login-scan-diag", s.handleScanLoginDiag))
 	// 一次扫码添加账号：手机页凭票据读取学校与授权参数、提交学校票据与设备。
 	// 电脑端生成票据 / 轮询结果需要登录；手机端两个端点只认随机票据。
-	mux.HandleFunc("GET /api/scan-add/info", s.handleScanAddInfo)
-	mux.HandleFunc("POST /api/scan-add/submit", s.handleScanAddSubmit)
+	mux.HandleFunc("GET /api/scan-add/info", withIPRateLimit(s.publicLimiter, "scan-add-info", s.handleScanAddInfo))
+	mux.HandleFunc("POST /api/scan-add/submit", withIPRateLimit(s.publicLimiter, "scan-add-submit", s.handleScanAddSubmit))
 	mux.HandleFunc("POST /api/scan-add/ticket", s.withUser(s.handleScanAddTicket))
 	mux.HandleFunc("GET /api/scan-add/poll", s.withUser(s.handleScanAddPoll))
 
@@ -92,7 +105,7 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 	mux.HandleFunc("POST /api/accounts/{id}/sms/send", s.withUser(s.handleSMSSend))
 	mux.HandleFunc("POST /api/accounts/{id}/sms/login", s.withUser(s.handleSMSLogin))
 	mux.HandleFunc("POST /api/accounts/{id}/verify", s.withUser(s.handleVerifySession))
-	mux.HandleFunc("POST /api/accounts/probe", s.withUser(s.handleProbeAccounts))
+	mux.HandleFunc("POST /api/accounts/probe", s.withUser(withUserRateLimit(s.taskRunLimiter, "accounts-probe", s.handleProbeAccounts)))
 	// 导入导出（含登录态凭证，前端做二次确认）
 	mux.HandleFunc("GET /api/accounts/export", s.withUser(s.handleExportAccounts))
 	mux.HandleFunc("POST /api/accounts/import", s.withUser(s.handleImportAccounts))
@@ -113,8 +126,8 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 
 	// ---- 任务 ----
 	mux.HandleFunc("GET /api/tasks", s.withUser(s.handleListTasks))
-	mux.HandleFunc("POST /api/tasks/sync", s.withUser(s.handleSyncTasks))
-	mux.HandleFunc("POST /api/tasks/run", s.withUser(s.handleRunTask))
+	mux.HandleFunc("POST /api/tasks/sync", s.withUser(withUserRateLimit(s.taskRunLimiter, "tasks-sync", s.handleSyncTasks)))
+	mux.HandleFunc("POST /api/tasks/run", s.withUser(withUserRateLimit(s.taskRunLimiter, "tasks-run", s.handleRunTask)))
 
 	// ---- 验证码人工兜底 ----
 	// 自动识别失败时签到流程会挂起，前端轮询 pending 取题目，
@@ -143,19 +156,19 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 
 	// ---- 管理员（role=admin 或单用户模式；页面与其余用户隔离） ----
 	mux.HandleFunc("GET /api/admin/config", s.withUser(s.requireAdmin(s.handleAdminGetConfig)))
-	mux.HandleFunc("POST /api/admin/config", s.withUser(s.requireAdmin(s.handleAdminSaveConfig)))
+	mux.HandleFunc("POST /api/admin/config", s.withUser(s.requireAdmin(withUserRateLimit(s.adminWriteLimiter, "admin-write", s.handleAdminSaveConfig))))
 	mux.HandleFunc("GET /api/admin/users", s.withUser(s.requireAdmin(s.handleAdminListUsers)))
-	mux.HandleFunc("POST /api/admin/users", s.withUser(s.requireAdmin(s.handleAdminCreateUser)))
-	mux.HandleFunc("POST /api/admin/users/{id}/quota", s.withUser(s.requireAdmin(s.handleAdminAdjustQuota)))
-	mux.HandleFunc("POST /api/admin/users/{id}/ban", s.withUser(s.requireAdmin(s.handleAdminBanUser)))
-	mux.HandleFunc("POST /api/admin/users/{id}/unban", s.withUser(s.requireAdmin(s.handleAdminUnbanUser)))
+	mux.HandleFunc("POST /api/admin/users", s.withUser(s.requireAdmin(withUserRateLimit(s.adminWriteLimiter, "admin-write", s.handleAdminCreateUser))))
+	mux.HandleFunc("POST /api/admin/users/{id}/quota", s.withUser(s.requireAdmin(withUserRateLimit(s.adminWriteLimiter, "admin-write", s.handleAdminAdjustQuota))))
+	mux.HandleFunc("POST /api/admin/users/{id}/ban", s.withUser(s.requireAdmin(withUserRateLimit(s.adminWriteLimiter, "admin-write", s.handleAdminBanUser))))
+	mux.HandleFunc("POST /api/admin/users/{id}/unban", s.withUser(s.requireAdmin(withUserRateLimit(s.adminWriteLimiter, "admin-write", s.handleAdminUnbanUser))))
 	mux.HandleFunc("GET /api/admin/usage", s.withUser(s.requireAdmin(s.handleAdminUsage)))
 	mux.HandleFunc("GET /api/admin/logs", s.withUser(s.requireAdmin(s.handleAdminLogs)))
 
 	if static != nil {
 		mux.Handle("/", static)
 	}
-	return withLogging(mux)
+	return withBaselineSecurity(withLogging(mux))
 }
 
 // withUser 要求登录，并把用户放进上下文。
@@ -167,7 +180,8 @@ func (s *Server) withUser(next http.HandlerFunc) http.HandlerFunc {
 		user, err := s.svc.Authenticate(r.Context(), token)
 		if err != nil && s.svc.Config().SingleUser {
 			if user, err = s.ensureSingleUser(r.Context()); err != nil {
-				writeError(w, &APIError{Status: http.StatusInternalServerError, Code: "failed", Message: err.Error()})
+				log.Printf("单用户本地用户初始化失败：%v", err)
+				writeError(w, &APIError{Status: http.StatusInternalServerError, Code: "internal_error", Message: "服务暂时不可用，请稍后重试"})
 				return
 			}
 		}
@@ -191,6 +205,10 @@ func (s *Server) withUser(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		ctx := context.WithValue(r.Context(), ctxUser, user)
+		if ok, wait := s.userLimiter.allow(fmt.Sprintf("api|%d", user.ID), time.Now()); !ok {
+			writeTooMany(w, wait)
+			return
+		}
 		next(w, r.WithContext(ctx))
 	}
 }

@@ -78,8 +78,9 @@ func (s *Server) handleScanLoginInfo(w http.ResponseWriter, r *http.Request) {
 	// 而不是拿别校的 client_id 去撞 500。
 	oauth, err := s.svc.ResolveScanLoginOAuth(r.Context(), host)
 	if err != nil {
+		log.Printf("解析扫码登录参数失败：%v", err)
 		writeError(w, &APIError{Status: http.StatusBadGateway, Code: "oauth_unavailable",
-			Message: "该校暂不支持扫码登录：" + err.Error()})
+			Message: "该校暂不支持扫码登录，请确认学校名称是否正确"})
 		return
 	}
 	writeData(w, http.StatusOK, map[string]any{

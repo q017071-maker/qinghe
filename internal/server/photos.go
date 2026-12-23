@@ -93,7 +93,7 @@ func (s *Server) handleUploadAccountPhotos(w http.ResponseWriter, r *http.Reques
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxPoolUploadBody)
 	if err := r.ParseMultipartForm(16 << 20); err != nil {
-		writeError(w, badRequest("照片上传失败："+err.Error()))
+		writeError(w, badRequest("照片上传失败，请检查文件格式与大小"))
 		return
 	}
 	files := r.MultipartForm.File["photos"]

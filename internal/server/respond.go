@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"qjrxy/internal/store"
 )
@@ -75,16 +77,66 @@ func writeError(w http.ResponseWriter, err error) {
 		respondJSON(w, 403, envelope{OK: false, Error: &errObj{Code: "user_banned", Message: err.Error()}})
 		return
 	}
-	respondJSON(w, 400, envelope{OK: false, Error: &errObj{Code: "failed", Message: err.Error()}})
+	// 内部错误只写服务端日志，不把数据库、文件路径或上游栈信息回给客户端。
+	if isSafeClientError(err) {
+		respondJSON(w, 400, envelope{OK: false, Error: &errObj{Code: "failed", Message: err.Error()}})
+		return
+	}
+	log.Printf("内部错误：%v", err)
+	respondJSON(w, http.StatusInternalServerError, envelope{
+		OK: false, Error: &errObj{Code: "internal_error", Message: "服务器内部错误，请稍后重试"},
+	})
 }
 
-// decodeJSON 读取并限制请求体大小。
+// isSafeClientError 只放行无包装、短小、中文的业务校验文案；
+// 任何带底层 cause、URL、数据库/文件痕迹或超长消息一律按内部错误处理。
+func isSafeClientError(err error) bool {
+	if err == nil || errors.Unwrap(err) != nil {
+		return false
+	}
+	msg := err.Error()
+	if msg == "" || utf8.RuneCountInString(msg) > 240 || strings.ContainsAny(msg, "\r\n") ||
+		strings.Contains(msg, "://") {
+		return false
+	}
+	lower := strings.ToLower(msg)
+	for _, marker := range []string{
+		"sqlite", "sql:", "database", "constraint", "syntax error", "no such", "panic",
+		"goroutine", ".go:", "permission denied", "connection refused", "i/o timeout",
+		"deadline exceeded", "no such host", "tls:", "x509:", "invalid character",
+	} {
+		if strings.Contains(lower, marker) {
+			return false
+		}
+	}
+	for _, r := range msg {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// decodeJSON 读取并限制请求体大小，拒绝未知字段、多个 JSON 值和超限请求体。
 func decodeJSON(r *http.Request, dst any) error {
 	defer r.Body.Close()
-	dec := json.NewDecoder(io.LimitReader(r.Body, 2<<20))
+	limited := &io.LimitedReader{R: r.Body, N: (2 << 20) + 1}
+	dec := json.NewDecoder(limited)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return badRequest("请求体格式不正确：" + err.Error())
+		if limited.N == 0 {
+			return &APIError{Status: http.StatusRequestEntityTooLarge, Code: "payload_too_large", Message: "请求体过大"}
+		}
+		if errors.Is(err, io.EOF) {
+			return badRequest("请求体不能为空")
+		}
+		return badRequest("请求体格式不正确，包含不支持的字段或缺失字段")
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return badRequest("请求体只能包含一个 JSON 对象")
+	}
+	if limited.N == 0 {
+		return &APIError{Status: http.StatusRequestEntityTooLarge, Code: "payload_too_large", Message: "请求体过大"}
 	}
 	return nil
 }

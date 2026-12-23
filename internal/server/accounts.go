@@ -371,7 +371,7 @@ func (s *Server) handleUploadPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		writeError(w, badRequest("照片上传失败："+err.Error()))
+		writeError(w, badRequest("照片上传失败，请检查文件格式与大小"))
 		return
 	}
 	file, header, err := r.FormFile("photo")

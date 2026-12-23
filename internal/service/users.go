@@ -25,8 +25,14 @@ func (s *Service) AdminCreateUser(ctx context.Context, operatorID int64, usernam
 	if utf8.RuneCountInString(username) < 3 {
 		return nil, errors.New("用户名至少 3 位")
 	}
+	if utf8.RuneCountInString(username) > 64 {
+		return nil, errors.New("用户名不能超过 64 个字符")
+	}
 	if nickname == "" {
 		nickname = username
+	}
+	if utf8.RuneCountInString(nickname) > 64 {
+		return nil, errors.New("昵称不能超过 64 个字符")
 	}
 	if initialUses < 0 || initialUses > maxQuotaValue {
 		return nil, errors.New("初始次数需在 0-1000000 之间")

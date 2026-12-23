@@ -5,8 +5,11 @@ package server
 
 import (
 	"errors"
+	"log"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"qjrxy/internal/buildinfo"
 	"qjrxy/internal/cpdaily"
@@ -30,10 +33,12 @@ func (s *Server) handleSelfTest(w http.ResponseWriter, r *http.Request) {
 		"appVersion": buildinfo.Version, "clientVersion": cpdaily.AppVersion,
 	}
 	if err := cpdaily.CryptoSelfTest(); err != nil {
-		result["crypto"] = err.Error()
+		log.Printf("自检加密链路失败：%v", err)
+		result["crypto"] = "failed"
 	}
 	if _, err := s.svc.DB().CountUsers(r.Context()); err != nil {
-		result["database"] = err.Error()
+		log.Printf("自检数据库失败：%v", err)
+		result["database"] = "failed"
 	}
 	status := http.StatusOK
 	if result["crypto"] != "ok" || result["database"] != "ok" {
@@ -66,10 +71,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	req.Username = strings.TrimSpace(req.Username)
+	if utf8.RuneCountInString(req.Username) < 3 || utf8.RuneCountInString(req.Username) > 64 || req.Password == "" || len(req.Password) > 128 {
+		writeError(w, badRequest("请输入有效的用户名和密码"))
+		return
+	}
 	// 登录限流：挡住针对单账号的撞库，避免无限次尝试。
 	limitKey := authLimitKey(r, req.Username)
 	if ok, wait := s.loginLimiter.allow(limitKey, time.Now()); !ok {
-		writeError(w, tooMany(wait))
+		writeTooMany(w, wait)
 		return
 	}
 	user, token, err := s.svc.Login(r.Context(), req.Username, req.Password)
@@ -78,7 +88,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimiter.reset(limitKey)
-	s.setTokenCookie(w, token)
+	s.setTokenCookie(w, r, token)
 	writeData(w, http.StatusOK, map[string]any{"user": user, "token": token})
 }
 
@@ -88,7 +98,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		_ = s.svc.Logout(r.Context(), token)
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: "qj_token", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Name: "qj_token", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isHTTPSRequest(r),
 	})
 	writeData(w, http.StatusOK, map[string]any{"message": "已退出登录"})
 }
@@ -98,7 +108,8 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	if err != nil && s.svc.Config().SingleUser {
 		// 单用户模式：无 token 也返回本地用户，前端跳过登录页
 		if user, err = s.ensureSingleUser(r.Context()); err != nil {
-			writeError(w, &APIError{Status: http.StatusInternalServerError, Code: "failed", Message: err.Error()})
+			log.Printf("单用户本地用户初始化失败：%v", err)
+			writeError(w, &APIError{Status: http.StatusInternalServerError, Code: "internal_error", Message: "服务暂时不可用，请稍后重试"})
 			return
 		}
 	}
@@ -158,9 +169,9 @@ func (s *Server) issueSession(r *http.Request, userID int64) (string, error) {
 	return token, nil
 }
 
-func (s *Server) setTokenCookie(w http.ResponseWriter, token string) {
+func (s *Server) setTokenCookie(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name: "qj_token", Value: token, Path: "/",
-		MaxAge: s.tokenTTL * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		MaxAge: s.tokenTTL * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isHTTPSRequest(r),
 	})
 }
