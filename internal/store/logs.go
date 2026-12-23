@@ -102,18 +102,25 @@ func (db *DB) RecoverStaleLogs(ctx context.Context) (int64, error) {
 // LogFilter 是执行记录查询条件。
 type LogFilter struct {
 	UserID int64
-	Status string
-	Scope  string // today / week / all
-	Limit  int
-	Offset int
-	LogID  int64
-	Kind   string
+	// AllUsers 仅供管理员后台查询全部用户的执行记录；普通用户接口永远
+	// 把 UserID 写成当前登录用户，不允许从前端传入该开关。
+	AllUsers bool
+	Status   string
+	Scope    string // today / week / all
+	Limit    int
+	Offset   int
+	LogID    int64
+	Kind     string
 }
 
 // ListLogs 分页查询执行记录。
 func (db *DB) ListLogs(ctx context.Context, f LogFilter) ([]Log, int, error) {
-	where := []string{"l.user_id = ?"}
-	args := []any{f.UserID}
+	where := []string{}
+	args := []any{}
+	if !f.AllUsers {
+		where = append(where, "l.user_id = ?")
+		args = append(args, f.UserID)
+	}
 
 	switch f.Scope {
 	case "today":
@@ -136,13 +143,9 @@ func (db *DB) ListLogs(ctx context.Context, f LogFilter) ([]Log, int, error) {
 		where = append(where, "l.kind = ?")
 		args = append(args, f.Kind)
 	}
-	clause := ""
-	for i, w := range where {
-		if i == 0 {
-			clause = w
-		} else {
-			clause += " AND " + w
-		}
+	clause := "1=1"
+	for _, w := range where {
+		clause += " AND " + w
 	}
 
 	var total int

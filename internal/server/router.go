@@ -23,9 +23,8 @@ import (
 type Server struct {
 	svc      *service.Service
 	tokenTTL int
-	// 登录/注册限流：登录 5 次/分钟、注册 3 次/小时（按 IP + 账号名）。
-	loginLimiter    *rateLimiter
-	registerLimiter *rateLimiter
+	// 登录限流：5 次/分钟（按 IP + 账号名）。公开注册已关闭，不再有注册限流器。
+	loginLimiter *rateLimiter
 
 	// 单用户模式缓存的本地用户（懒加载，见 ensureSingleUser）。
 	singleOnce sync.Once
@@ -40,11 +39,10 @@ type Server struct {
 // New 创建 HTTP 服务。
 func New(svc *service.Service) *Server {
 	return &Server{
-		svc:             svc,
-		tokenTTL:        30,
-		loginLimiter:    newRateLimiter(5, time.Minute),
-		registerLimiter: newRateLimiter(3, time.Hour),
-		done:            make(chan struct{}),
+		svc:          svc,
+		tokenTTL:     30,
+		loginLimiter: newRateLimiter(5, time.Minute),
+		done:         make(chan struct{}),
 	}
 }
 
@@ -141,10 +139,18 @@ func (s *Server) Handler(static http.Handler) http.Handler {
 	// ---- 工作台 ----
 	mux.HandleFunc("GET /api/stats/7d", s.withUser(s.handleStats7d))
 	mux.HandleFunc("GET /api/dashboard", s.withUser(s.handleDashboard))
+	mux.HandleFunc("GET /api/usage", s.withUser(s.handleMyUsage))
 
 	// ---- 管理员（role=admin 或单用户模式；页面与其余用户隔离） ----
 	mux.HandleFunc("GET /api/admin/config", s.withUser(s.requireAdmin(s.handleAdminGetConfig)))
 	mux.HandleFunc("POST /api/admin/config", s.withUser(s.requireAdmin(s.handleAdminSaveConfig)))
+	mux.HandleFunc("GET /api/admin/users", s.withUser(s.requireAdmin(s.handleAdminListUsers)))
+	mux.HandleFunc("POST /api/admin/users", s.withUser(s.requireAdmin(s.handleAdminCreateUser)))
+	mux.HandleFunc("POST /api/admin/users/{id}/quota", s.withUser(s.requireAdmin(s.handleAdminAdjustQuota)))
+	mux.HandleFunc("POST /api/admin/users/{id}/ban", s.withUser(s.requireAdmin(s.handleAdminBanUser)))
+	mux.HandleFunc("POST /api/admin/users/{id}/unban", s.withUser(s.requireAdmin(s.handleAdminUnbanUser)))
+	mux.HandleFunc("GET /api/admin/usage", s.withUser(s.requireAdmin(s.handleAdminUsage)))
+	mux.HandleFunc("GET /api/admin/logs", s.withUser(s.requireAdmin(s.handleAdminLogs)))
 
 	if static != nil {
 		mux.Handle("/", static)
@@ -170,7 +176,18 @@ func (s *Server) withUser(next http.HandlerFunc) http.HandlerFunc {
 				writeError(w, unauthorized("请先登录"))
 				return
 			}
+			if errors.Is(err, store.ErrUserBanned) {
+				writeError(w, err)
+				return
+			}
 			writeError(w, unauthorized("登录状态已失效，请重新登录"))
+			return
+		}
+		if !s.svc.Config().SingleUser && user.MustChangePassword && r.URL.Path != "/api/auth/password" {
+			writeError(w, &APIError{
+				Status: http.StatusForbidden, Code: "password_change_required",
+				Message: "请先设置符合要求的强密码：管理员密码至少 12 位，并包含大写字母、小写字母、数字、符号中的至少三类",
+			})
 			return
 		}
 		ctx := context.WithValue(r.Context(), ctxUser, user)

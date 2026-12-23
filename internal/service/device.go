@@ -210,11 +210,11 @@ func (s *Service) CollectDeviceInfo(ctx context.Context, userID int64, ticket st
 // 改密后使该用户其他设备上的会话立即失效（保留当前这一次），
 // 否则账号被盗后改密并不能把入侵者踢下线。
 func (s *Service) ChangePassword(ctx context.Context, userID int64, oldPassword, newPassword, currentToken string) error {
-	if len(newPassword) < 6 {
-		return errors.New("新密码至少 6 位")
-	}
 	user, err := s.db.UserByID(ctx, userID)
 	if err != nil {
+		return err
+	}
+	if err := secure.ValidatePasswordForRole(user.Username, newPassword, user.Role); err != nil {
 		return err
 	}
 	if !secure.VerifyPassword(oldPassword, user.PasswordHash) {

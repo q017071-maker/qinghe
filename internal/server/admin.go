@@ -48,7 +48,6 @@ type adminVision struct {
 
 type adminServer struct {
 	MultiUser        bool   `json:"multiUser"`
-	RegisterOpen     bool   `json:"registerOpen"`
 	TLSInsecureHosts string `json:"tlsInsecureHosts"`
 }
 
@@ -77,7 +76,6 @@ type adminConfigUpdate struct {
 	// 单用户模式的本地用户密码是进程内随机生成、从未展示的，
 	// 不在这里设一个可用的密码，会话一旦丢失就无法再登录（永久锁死）。
 	AdminPassword       *string `json:"adminPassword"`
-	RegisterOpen        *bool   `json:"registerOpen"`
 	TLSInsecureHosts    *string `json:"tlsInsecureHosts"`
 	PhotoPoolLimitBytes *int64  `json:"photoPoolLimitBytes"`
 }
@@ -130,7 +128,6 @@ func (s *Server) handleAdminGetConfig(w http.ResponseWriter, r *http.Request) {
 		},
 		Server: adminServer{
 			MultiUser:        !cfg.SingleUser,
-			RegisterOpen:     cfg.RegisterOpen,
 			TLSInsecureHosts: strings.Join(cfg.TLSInsecureHosts, ","),
 		},
 		PhotoPool: adminPhotoPool{
@@ -221,8 +218,8 @@ func (s *Server) handleAdminSaveConfig(w http.ResponseWriter, r *http.Request) {
 			// 不设的话会话一丢就永久锁死。
 			if in.AdminPassword != nil && strings.TrimSpace(*in.AdminPassword) != "" {
 				pwd := strings.TrimSpace(*in.AdminPassword)
-				if len(pwd) < 6 {
-					writeError(w, badRequest("管理员密码至少 6 位"))
+				if perr := secure.ValidateAdminPassword(user.Username, pwd); perr != nil {
+					writeError(w, badRequest(perr.Error()))
 					return
 				}
 				hash, perr := secure.HashPassword(pwd)
@@ -248,17 +245,6 @@ func (s *Server) handleAdminSaveConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			changed = append(changed, "多用户模式=关")
 		}
-	}
-	if in.RegisterOpen != nil {
-		v := "0"
-		if *in.RegisterOpen {
-			v = "1"
-		}
-		if err := s.svc.DB().SetSetting(ctx, "server.registerOpen", v); err != nil {
-			writeError(w, err)
-			return
-		}
-		changed = append(changed, "自助注册="+onOff(*in.RegisterOpen))
 	}
 	if in.TLSInsecureHosts != nil {
 		hosts := strings.TrimSpace(*in.TLSInsecureHosts)

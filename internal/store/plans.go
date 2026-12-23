@@ -181,7 +181,13 @@ func (db *DB) ListPlans(ctx context.Context, userID int64) ([]Plan, error) {
 // ListEnabledPlans 返回全部启用中的计划（调度器使用）。
 func (db *DB) ListEnabledPlans(ctx context.Context) ([]Plan, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT `+planColumns+` FROM plans p WHERE p.enabled = 1 ORDER BY p.id`)
+		SELECT `+planColumns+` FROM plans p
+		WHERE p.enabled = 1
+		  AND p.user_id IN (
+			SELECT id FROM users
+			WHERE status = 'active' AND (role = 'admin' OR remaining_uses > 0)
+		  )
+		ORDER BY p.id`)
 	if err != nil {
 		return nil, err
 	}

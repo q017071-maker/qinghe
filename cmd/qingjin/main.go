@@ -165,6 +165,9 @@ func main() {
 // bootstrapAdmin 在配置了初始管理员且库中无用户时创建管理员。
 func bootstrapAdmin(ctx context.Context, svc *service.Service, cfg *config.Config) error {
 	if cfg.AdminUser == "" {
+		if count, err := svc.DB().CountUsers(ctx); err == nil && count == 0 {
+			log.Printf("尚无管理员账号：公开自助注册已关闭，请设置 QINGJIN_ADMIN_USER 与强密码 QINGJIN_ADMIN_PASS 后重启")
+		}
 		return nil
 	}
 	count, err := svc.DB().CountUsers(ctx)
@@ -176,8 +179,11 @@ func bootstrapAdmin(ctx context.Context, svc *service.Service, cfg *config.Confi
 	}
 	password := cfg.AdminPass
 	if password == "" {
-		password = secure.RandomID(12)
+		password = secure.RandomID(24) + "aA1!"
 		log.Printf("未配置 QINGJIN_ADMIN_PASS，已生成初始密码：%s", password)
+	}
+	if err := secure.ValidateAdminPassword(cfg.AdminUser, password); err != nil {
+		return fmt.Errorf("QINGJIN_ADMIN_PASS 不符合管理员强密码要求：%w", err)
 	}
 	user, err := svc.Register(ctx, cfg.AdminUser, password, "管理员")
 	if err != nil {

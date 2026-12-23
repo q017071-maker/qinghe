@@ -44,29 +44,27 @@ QINGJIN_ADDR=127.0.0.1:8090 ./qjrxy -data /var/lib/qjrxy/data
 
 ## 2. 首次初始化（重要）
 
-注册口默认只在**库中还没有任何用户**时开放：第一次访问页面注册的那个账号就是实例主人，
-之后注册自动关闭（返回 403 `register_closed`）。需要多人自助注册时再显式开启：
-
-```bash
-QINGJIN_REGISTER_OPEN=true ./qjrxy -data /var/lib/qjrxy/data
-```
-
-如果希望跳过页面注册、直接由环境变量建号：
+公开自助注册已永久关闭（接口始终返回 403 `registration_closed`）。不再支持通过页面
+注册首个管理员，也不再识别 `QINGJIN_REGISTER_OPEN`；首次部署必须通过环境变量创建
+初始管理员：
 
 ```bash
 export QINGJIN_ADMIN_USER=admin
-export QINGJIN_ADMIN_PASS='换成你的强密码'
+export QINGJIN_ADMIN_PASS='ChangeMe#2026!QingHe'
 ```
 
-首次启动时若库中无用户，会自动创建这个账号；库中已有用户时该变量被忽略。
+把示例密码换成你自己的强密码：至少 12 位，包含大写字母、小写字母、数字、符号中至少
+三类。首次启动时若库中无用户，会自动创建这个管理员；库中已有用户时该变量被忽略。
+之后的普通用户只能由管理员登录后，在「系统设置 → 管理员 → 用户与次数」创建/开通。
+旧库升级后的管理员首次登录会先被要求设置符合该规则的强密码。
 
-> 登录接口有频率限制（同一 IP + 账号名 5 次/分钟，注册 3 次/小时），
+> 登录接口有频率限制（同一 IP + 账号名 5 次/分钟），
 > 超限返回 429，属正常防护，不是故障。
 
 ## 3. 运行
 
 ```bash
-sudo -u qjrxy QINGJIN_MULTI_USER=true QINGJIN_ADMIN_USER=admin QINGJIN_ADMIN_PASS='强密码' \
+sudo -u qjrxy QINGJIN_MULTI_USER=true QINGJIN_ADMIN_USER=admin QINGJIN_ADMIN_PASS='ChangeMe#2026!QingHe' \
   /usr/local/bin/qjrxy -addr :8090 -data /var/lib/qjrxy/data
 ```
 
@@ -85,7 +83,7 @@ sudo journalctl -u qjrxy -f
 ```bash
 docker build -f deploy/Dockerfile -t qjrxy .
 docker run -d --name qjrxy -p 8090:8090 -v $PWD/data:/data \
-  -e QINGJIN_ADMIN_USER=admin -e QINGJIN_ADMIN_PASS='强密码' qjrxy
+  -e QINGJIN_ADMIN_USER=admin -e QINGJIN_ADMIN_PASS='ChangeMe#2026!QingHe' qjrxy
 # 镜像已内置 QINGJIN_MULTI_USER=true，无需重复设置
 ```
 

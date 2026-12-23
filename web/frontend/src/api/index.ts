@@ -4,6 +4,7 @@ import type {
   Account,
   AccountPhoto,
   AdminConfig,
+  AdminUser,
   AccountInput,
   AuditRow,
   Dashboard,
@@ -20,6 +21,7 @@ import type {
   Stats7d,
   SystemInfo,
   Task,
+  UsageRecord,
   User,
 } from '../lib/types';
 
@@ -30,15 +32,17 @@ export interface AuthPayload {
 
 export const api = {
   // ---- 认证 ----
-  register: (username: string, password: string, nickname?: string) =>
-    http.post<AuthPayload>('/auth/register', { username, password, nickname }, { keepAuth: true }),
   login: (username: string, password: string) =>
     http.post<AuthPayload>('/auth/login', { username, password }, { keepAuth: true }),
   logout: () => http.post<null>('/auth/logout', {}),
   me: () => http.get<{ user: User }>('/auth/me', { keepAuth: true }),
   changePassword: (oldPassword: string, newPassword: string) =>
-    http.post<{ message: string }>('/auth/password', { oldPassword, newPassword }),
+    http.post<{ message: string; user?: User }>('/auth/password', { oldPassword, newPassword }),
   systemInfo: () => http.get<SystemInfo>('/system/info'),
+
+  // ---- 次数与记录（普通用户只能读自己） ----
+  myUsage: (limit = 50, offset = 0) =>
+    http.get<{ records: UsageRecord[]; total: number }>(`/usage?limit=${limit}&offset=${offset}`),
 
   // ---- 学校 ----
   schools: (q: string) => http.get<{ schools: School[]; total: number }>(`/schools?q=${encodeURIComponent(q)}`),
@@ -195,6 +199,33 @@ export const api = {
 
   // ---- 管理员（role=admin 或单用户模式；其他人 403） ----
   getAdminConfig: () => http.get<AdminConfig>('/admin/config'),
+  adminUsers: () => http.get<{ users: AdminUser[] }>('/admin/users'),
+  adminCreateUser: (payload: { username: string; nickname?: string; password: string; initialUses: number }) =>
+    http.post<{ user: AdminUser }>('/admin/users', payload),
+  adminAdjustQuota: (
+    id: number,
+    payload: { action: 'add' | 'subtract' | 'set'; amount: number; note?: string },
+  ) => http.post<{ user: AdminUser; message: string }>(`/admin/users/${id}/quota`, payload),
+  adminBanUser: (id: number) =>
+    http.post<{ user: AdminUser; message: string }>(`/admin/users/${id}/ban`, {}),
+  adminUnbanUser: (id: number) =>
+    http.post<{ user: AdminUser; message: string }>(`/admin/users/${id}/unban`, {}),
+  adminUsage: (params: { userId?: number; limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.userId) qs.set('userId', String(params.userId));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.offset) qs.set('offset', String(params.offset));
+    const query = qs.toString();
+    return http.get<{ records: UsageRecord[]; total: number }>(`/admin/usage${query ? `?${query}` : ''}`);
+  },
+  adminLogs: (params: { userId?: number; limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.userId) qs.set('userId', String(params.userId));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.offset) qs.set('offset', String(params.offset));
+    const query = qs.toString();
+    return http.get<{ logs: RunLog[]; total: number }>(`/admin/logs${query ? `?${query}` : ''}`);
+  },
   saveAdminConfig: (payload: {
     diagEnabled?: boolean;
     diagKeepDays?: number;
@@ -203,7 +234,6 @@ export const api = {
     visionModel?: string;
     multiUser?: boolean;
     adminPassword?: string;
-    registerOpen?: boolean;
     tlsInsecureHosts?: string;
     photoPoolLimitBytes?: number;
   }) => http.post<{ message: string; token?: string }>('/admin/config', payload),

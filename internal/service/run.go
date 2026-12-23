@@ -47,6 +47,25 @@ func (s *Service) RunTask(ctx context.Context, opts RunOptions) (*RunOutcome, er
 	if err != nil {
 		return nil, err
 	}
+	// 核心计费在服务层统一处理：执行前原子预占 1 次（余额为 0 时无法进入
+	// 任何提交逻辑），只有最终确认成功才保留；失败、待核对和前置错误都退回。
+	// 手动执行与调度器走同一个 RunTask，因此无法通过直接调用接口绕过。
+	source := defaultIfEmpty(opts.Source, "manual")
+	reservation, err := s.db.ReserveUsage(ctx, opts.UserID, account.ID, source)
+	if err != nil {
+		return nil, err
+	}
+	outcome, runErr := s.runTaskCore(ctx, opts, account)
+	if runErr != nil || outcome == nil || outcome.Status != store.StatusSuccess {
+		if refundErr := s.db.RefundUsage(ctx, reservation, "本次执行未成功，自动退回次数"); refundErr != nil {
+			log.Printf("[quota] 用户 %d 退回次数失败：%v", opts.UserID, refundErr)
+		}
+	}
+	return outcome, runErr
+}
+
+func (s *Service) runTaskCore(ctx context.Context, opts RunOptions, account *store.Account) (*RunOutcome, error) {
+	var err error
 	// 智慧学工“智能查寝”账号（如安徽粮食工程职业学院）的提交协议、
 	// 坐标来源和回查方式都与旧辅导猫不同，走单独的实现。
 	if base := cpdaily.SmartDormBaseURL(account.Host); base != "" {

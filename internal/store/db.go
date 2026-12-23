@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS users (
 	nickname      TEXT NOT NULL DEFAULT '',
 	password_hash TEXT NOT NULL,
 	role          TEXT NOT NULL DEFAULT 'user',
+	remaining_uses INTEGER NOT NULL DEFAULT 0,
+	status        TEXT NOT NULL DEFAULT 'active',
+	password_policy_version INTEGER NOT NULL DEFAULT 0,
 	theme         TEXT NOT NULL DEFAULT 'light',
 	created_at    TEXT NOT NULL
 );
@@ -167,6 +170,22 @@ CREATE TABLE IF NOT EXISTS logs (
 CREATE INDEX IF NOT EXISTS idx_logs_user_time ON logs(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_logs_account_time ON logs(account_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS usage_ledger (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	account_id    INTEGER NOT NULL DEFAULT 0,
+	kind          TEXT NOT NULL,
+	delta         INTEGER NOT NULL,
+	balance_after INTEGER NOT NULL,
+	source        TEXT NOT NULL DEFAULT '',
+	note          TEXT NOT NULL DEFAULT '',
+	operator_id   INTEGER NOT NULL DEFAULT 0,
+	related_id    INTEGER NOT NULL DEFAULT 0,
+	created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_user_time ON usage_ledger(user_id, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_usage_refund_unique ON usage_ledger(related_id) WHERE kind = 'refund';
+
 CREATE TABLE IF NOT EXISTS settings (
 	key   TEXT PRIMARY KEY,
 	value TEXT NOT NULL
@@ -197,6 +216,9 @@ func (db *DB) migrate() error {
 		// app_user_id 是今日校园 App 账号的 userId，扫码取票时落库，用于防止绑错人。
 		`ALTER TABLE accounts ADD COLUMN app_user_id TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE logs ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE users ADD COLUMN remaining_uses INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'`,
+		`ALTER TABLE users ADD COLUMN password_policy_version INTEGER NOT NULL DEFAULT 0`,
 	} {
 		_, _ = db.Exec(stmt)
 	}

@@ -22,7 +22,7 @@ export function useUser(force = false) {
   });
 }
 
-/** 登录 / 注册共用：拿到 token 与用户后写入本地与缓存 */
+/** 登录成功：拿到 token 与用户后写入本地与缓存 */
 function onAuthSuccess(data: { user: User; token?: string }) {
   if (data.token) setToken(data.token);
   useAuthStore.getState().setUser(data.user);
@@ -33,14 +33,6 @@ export function useLogin() {
   return useMutation({
     mutationFn: (input: { username: string; password: string }) =>
       api.login(input.username, input.password),
-    onSuccess: onAuthSuccess,
-  });
-}
-
-export function useRegister() {
-  return useMutation({
-    mutationFn: (input: { username: string; password: string; nickname?: string }) =>
-      api.register(input.username, input.password, input.nickname),
     onSuccess: onAuthSuccess,
   });
 }

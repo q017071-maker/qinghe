@@ -7,6 +7,31 @@ export interface User {
   role: string;
   theme: string;
   createdAt: string;
+  remainingUses: number;
+  status: 'active' | 'banned' | string;
+  unlimited: boolean;
+  mustChangePassword?: boolean;
+}
+
+export interface AdminUser extends User {
+  usedCount: number;
+  accountCount: number;
+}
+
+export interface UsageRecord {
+  id: number;
+  userId: number;
+  username: string;
+  accountId: number;
+  accountAlias?: string;
+  operatorId: number;
+  operatorName?: string;
+  kind: 'consume' | 'refund' | 'admin_add' | 'admin_subtract' | 'admin_set' | string;
+  delta: number;
+  balanceAfter: number;
+  source: string;
+  note: string;
+  createdAt: string;
 }
 
 export interface Account {
@@ -255,7 +280,6 @@ export interface AdminConfig {
   };
   server: {
     multiUser: boolean;
-    registerOpen: boolean;
     tlsInsecureHosts: string;
   };
   photoPool: {

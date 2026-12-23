@@ -10,9 +10,11 @@
 { "ok": false, "error": { "code": "bad_request", "message": "请填写学校全称" } }
 ```
 
-错误码：`bad_request`(400)、`unauthorized`(401)、`not_found`(404)、`failed`(400)。
+错误码：`bad_request`(400)、`unauthorized`(401)、`forbidden`(403)、`not_found`(404)、`failed`(400)；
+业务错误包含 `registration_closed`（自助注册永久关闭）、`quota_exhausted`（次数用尽，核心功能停用）、
+`user_banned`（账号被封禁）、`password_change_required`（管理员须先设置合规强密码）。
 
-认证：登录或注册返回 `token`，之后请求头带 `Authorization: Bearer <token>`。
+认证：登录返回 `token`，之后请求头带 `Authorization: Bearer <token>`。
 （也支持 `qj_token` cookie，浏览器端使用。）
 
 ---
@@ -37,11 +39,8 @@
 
 ### `POST /api/auth/register`
 
-```json
-{ "username": "demo", "password": "secret123", "nickname": "演示" }
-```
-
-返回 `{ "user": {...}, "token": "..." }`。用户名 ≥ 3 位，密码 ≥ 6 位。
+已永久关闭，始终返回 `403 registration_closed`。普通账号只能由管理员通过
+`POST /api/admin/users` 创建。
 
 ### `POST /api/auth/login`
 
@@ -55,13 +54,25 @@
 
 ### `GET /api/auth/me`
 
-返回 `{ "user": {...} }`。
+返回 `{ "user": {...} }`。用户对象包含：`remainingUses`、`status`
+（`active`/`banned`）、`unlimited`、`mustChangePassword`。0 次用户仍可调用
+`/auth/me`、`/usage` 与只读记录接口，但核心 `POST /tasks/run` 会返回
+`403 quota_exhausted`。
 
 ### `POST /api/auth/password` 🔒
 
 ```json
-{ "oldPassword": "old", "newPassword": "newpass123" }
+{ "oldPassword": "old", "newPassword": "新的强密码" }
 ```
+
+普通用户新密码至少 8 位；管理员新密码至少 12 位，且含大写字母、小写字母、数字、符号中
+至少三类。成功会撤销其他会话、保留当前会话并更新 `mustChangePassword`。
+
+### `GET /api/usage?limit=50&offset=0` 🔒
+
+返回当前登录用户自己的次数流水 `{ "records": [...], "total": n }`。
+`kind` 为 `consume`（执行预扣 -1）`refund`（失败退回 +1）`admin_add` / `admin_subtract` /
+`admin_set`（管理员调整）。不允许指定其他用户。
 
 ---
 
@@ -440,3 +451,52 @@ GET  /api/device/poll/{ticket}          → pending=false 时自动回填并消�
   }
 }
 ```
+
+---
+
+## 管理员：用户与次数
+
+以下接口均要求 `role=admin`（单用户模式兼容旧本地行为），普通用户访问返回 403。
+
+### `GET /api/admin/users`
+
+返回所有用户：`users[]`，包含 `remainingUses`、`status`、`unlimited`、`usedCount`
+（净成功使用次数）与 `accountCount`（绑定账号数）。
+
+### `POST /api/admin/users`
+
+```json
+{ "username": "alice", "nickname": "Alice", "password": "AlicePass1", "initialUses": 10 }
+```
+
+管理员创建普通用户，角色固定为 `user`。密码至少 8 位，用户名需唯一。
+
+### `POST /api/admin/users/{id}/quota`
+
+```json
+{ "action": "add", "amount": 10, "note": "可选备注" }
+```
+
+`action` 为 `add`、`subtract` 或 `set`（重置为指定非负整数）。返回更新后的 `user`；
+管理员账号不可被调整（`400`），不能让次数变成负数。每次调整都写入次数流水。
+
+### `POST /api/admin/users/{id}/ban` / `POST /api/admin/users/{id}/unban`
+
+封禁会立即删除该用户全部登录会话；解封只把状态恢复为 `active`。管理员账号不可封禁。
+
+### `GET /api/admin/usage?userId=&limit=50&offset=0`
+
+查看所有用户的次数流水；`userId` 可选。返回 `{ "records": [...], "total": n }`。
+
+### `GET /api/admin/logs?userId=&limit=50&offset=0`
+
+查看所有用户的执行记录；`userId` 可选，`status` / `kind` 筛选同 `/api/logs`。
+普通用户的 `/api/logs` 与 `/api/logs/{id}` 永远只按会话 `userID` 过滤，不能传别人的 id。
+
+### 核心扣次语义
+
+- 每次手动或自动 `POST /tasks/run` 在服务端 `RunTask` 入口原子预占 1 次。
+- 只有最终 `status=success` 的确认成功保留扣次；`failed`、`pending`（待核对）、前置校验
+  失败或返回错误都自动退回。
+- 余额为 0 时仍可登录并查看自己的 `/auth/me`、`/usage`、`/logs`；`/tasks/run` 会在做任何
+  学校请求前返回 `403 quota_exhausted`。定时计划会跳过次数用尽或封禁的用户；后台探测会跳过封禁用户。

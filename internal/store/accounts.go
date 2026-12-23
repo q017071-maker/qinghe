@@ -262,7 +262,9 @@ func (db *DB) RecordProbe(ctx context.Context, id int64, status, message string)
 // ListAllAccounts 列出所有用户的账号（供后台批量探测使用）。
 func (db *DB) ListAllAccounts(ctx context.Context) ([]Account, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT `+accountColumns+` FROM accounts ORDER BY id`)
+		`SELECT `+accountColumns+` FROM accounts
+		 WHERE user_id IN (SELECT id FROM users WHERE status = 'active')
+		 ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}

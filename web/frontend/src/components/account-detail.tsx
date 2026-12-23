@@ -4,6 +4,7 @@
 // 的密集信息（任务窗口、指纹、坐标、照片池），横向空间比纵向更值钱；
 // 抽屉也不会把背后的账号列表整页盖住，切账号时不用反复关开。
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,10 @@ import {
   X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/hooks/use-auth";
 import { formatDateTime, relativeTime, taskListState, taskTime } from "@/lib/task";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@/lib/query-keys";
 import { api } from "@/api";
 import type { Account, AccountPhoto, RunLog, RunOutcome, Task } from "@/lib/types";
 import { LoginBadge, RunStatusBadge, TaskStateBadge } from "@/components/status-badge";
@@ -355,6 +358,9 @@ function TodoRow({
 function TasksTab({ account, onChanged }: { account: Account; onChanged: () => void }) {
   const accountId = account.id;
   const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: user } = useUser();
+  const exhausted = user !== undefined && !user.unlimited && user.remainingUses <= 0;
   const [category, setCategory] = useState<TaskCategory | null>(null);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -427,6 +433,8 @@ function TasksTab({ account, onChanged }: { account: Account; onChanged: () => v
         toast({ title: "执行失败", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
       }
     } finally {
+      // 成功扣次、失败退回或待核对退款都在服务端完成，回来重新读自己的余额。
+      void qc.invalidateQueries({ queryKey: queryKeys.user() });
       setRunning(null);
     }
   };
@@ -453,6 +461,11 @@ function TasksTab({ account, onChanged }: { account: Account; onChanged: () => v
       <p className="text-xs text-muted-foreground">
         {active === "查寝" ? "包含普通查寝与智能查寝，按学校要求完成。" : active === "签到" ? "学校下发的签到任务。" : "该类型任务会列在这里。"}
       </p>
+      {exhausted && (
+        <p className="rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-text">
+          剩余次数为 0，核心执行已停用。你仍可查看任务和记录；请联系管理员增加次数。
+        </p>
+      )}
       {!tasks && (
         <p className="text-muted-foreground flex items-center justify-center gap-2 py-3 text-sm">
           <Loader2 className="size-4 animate-spin" /> 加载中…
@@ -473,7 +486,7 @@ function TasksTab({ account, onChanged }: { account: Account; onChanged: () => v
       )}
       {visible.map((t) => {
         const st = taskListState(t);
-        const canRun = st.runnable && t.kind === "attendance";
+        const canRun = st.runnable && t.kind === "attendance" && !exhausted;
         return (
           <div
             key={t.id}

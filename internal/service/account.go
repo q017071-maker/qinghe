@@ -118,9 +118,6 @@ func (s *Service) ApplyRuntimeSettings() {
 		s.cfg.SingleUser = v == "0"
 		log.Printf("运行模式由 settings 覆盖环境变量：多用户=%v", !s.cfg.SingleUser)
 	}
-	if v := settings["server.registerOpen"]; v != "" {
-		s.cfg.RegisterOpen = v == "1"
-	}
 	if v := settings["server.tlsInsecureHosts"]; v != "" || dbHas("server.tlsInsecureHosts", settings) {
 		hosts := splitHosts(v)
 		s.cfg.TLSInsecureHosts = hosts
@@ -199,7 +196,10 @@ func (s *Service) Register(ctx context.Context, username, password, nickname str
 	// 不需要再手动改库。注释承诺了很多年的行为在这里兑现。
 	if count, cerr := s.db.CountUsers(ctx); cerr == nil && count == 1 {
 		_ = s.db.UpdateUserRole(ctx, user.ID, "admin")
+		_ = s.db.MarkPasswordPolicyCurrent(ctx, user.ID)
 		user.Role = "admin"
+		user.Unlimited = true
+		user.MustChangePassword = false
 	}
 	return user, nil
 }
@@ -215,6 +215,9 @@ func (s *Service) Login(ctx context.Context, username, password string) (*store.
 	}
 	if !secure.VerifyPassword(password, user.PasswordHash) {
 		return nil, "", errors.New("用户名或密码错误")
+	}
+	if user.Status == store.UserStatusBanned {
+		return nil, "", store.ErrUserBanned
 	}
 	token := secure.NewToken()
 	if err := s.db.CreateSession(ctx, token, user.ID, 30*24*time.Hour); err != nil {
@@ -233,7 +236,14 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*store.User, 
 	if token == "" {
 		return nil, store.ErrNotFound
 	}
-	return s.db.SessionUser(ctx, token)
+	user, err := s.db.SessionUser(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	if user.Status == store.UserStatusBanned {
+		return nil, store.ErrUserBanned
+	}
+	return user, nil
 }
 
 // ---------- 学校解析 ----------

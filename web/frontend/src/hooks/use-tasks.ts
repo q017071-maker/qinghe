@@ -32,6 +32,7 @@ export function useRunTask(accountId: number, taskId: number, kind: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.tasks.all() });
       void qc.invalidateQueries({ queryKey: queryKeys.dashboard() });
       void qc.invalidateQueries({ queryKey: queryKeys.logs.list({}) });
+      void qc.invalidateQueries({ queryKey: queryKeys.user() });
     },
   });
 }

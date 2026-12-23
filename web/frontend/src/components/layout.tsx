@@ -33,6 +33,7 @@ import {
 import { api } from "@/api";
 import { useTheme } from "@/lib/theme";
 import { QQ_GROUP_URL } from "@/lib/links";
+import { SourceLink } from "@/components/source-link";
 import { cn } from "@/lib/utils";
 import {
   Sidebar,
@@ -343,19 +344,32 @@ function DaemonCard() {
 function VersionFooter() {
   const { open } = useSidebar();
   const { data: info } = useInfo();
+  const { data: user } = useUser();
+  const single = info !== undefined && !info.multiUser;
   if (!open) return null;
   return (
-    <div className="flex items-center justify-between px-2 pb-1 font-mono text-[11px] text-gray-500 dark:text-gray-400">
-      <span className="tabular-nums">{info?.appVersion ? `v${info.appVersion}` : "v—"}</span>
-      <a
-        href={QQ_GROUP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:text-foreground flex items-center gap-1 transition-colors"
-      >
-        <MessagesSquare className="size-3.5" />
-        反馈群
-      </a>
+    <div className="flex flex-col gap-1.5 px-2 pb-1 text-gray-500 dark:text-gray-400">
+      <div className="flex items-center justify-between font-mono text-[11px]">
+        <span className="tabular-nums">{info?.appVersion ? `v${info.appVersion}` : "v—"}</span>
+        <a
+          href={QQ_GROUP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:text-foreground flex items-center gap-1 transition-colors"
+        >
+          <MessagesSquare className="size-3.5" />
+          反馈群
+        </a>
+      </div>
+      {!single && user && !user.unlimited && (
+        <div className="flex items-center justify-between text-[11px]">
+          <span>剩余次数</span>
+          <span className={`font-mono font-semibold tabular-nums ${user.remainingUses <= 0 ? "text-warning-text" : "text-foreground"}`}>
+            {user.remainingUses}
+          </span>
+        </div>
+      )}
+      <SourceLink compact className="mt-0.5 w-full" />
     </div>
   );
 }
@@ -537,7 +551,7 @@ export function Layout() {
                         {user.nickname || user.username}
                       </span>
                       <span className="tracking-label truncate font-mono text-[10px] text-gray-400 uppercase">
-                        {user.role}
+                        {user.role === "admin" ? "管理员" : user.role === "user" ? "普通用户" : user.role}
                       </span>
                     </div>
                     <ChevronsUpDown className="ml-auto size-3.5 opacity-50 group-data-[collapsible=icon]:hidden" />
@@ -593,6 +607,12 @@ export function Layout() {
       <SidebarInset className="flex h-full min-h-0 flex-col bg-canvas lg:my-2 lg:mr-2 lg:rounded-2xl">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-[color:var(--border)] bg-background shadow-xs lg:rounded-2xl lg:border">
           <TopBar />
+          {user.role !== "admin" && !user.unlimited && user.remainingUses <= 0 && (
+            <div className="border-b border-warning-border bg-warning-soft px-4 py-2 text-xs font-medium text-warning-text sm:px-6">
+              剩余次数为 0，核心执行功能已停用。仍可登录查看记录；请联系管理员增加次数。
+              <Link to="/settings/usage" className="ml-2 underline">查看我的次数</Link>
+            </div>
+          )}
           <main className="thin-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
             <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
               <Outlet />

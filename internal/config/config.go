@@ -23,12 +23,6 @@ type Config struct {
 	OpenAPI     bool   // 是否开放 /api 给匿名（默认关闭，仅登录后可用）
 	AdminUser   string // 首次启动创建的管理员账号（空则不创建）
 	AdminPass   string
-	// RegisterOpen 控制注册接口是否对外开放。
-	//
-	// 默认 false：仅当库中还没有任何用户（首次初始化）时允许注册，
-	// 之后注册口自动关闭，避免公网实例被陌生人占用。
-	// 需要多人自行注册的场景显式设置 QINGJIN_REGISTER_OPEN=true。
-	RegisterOpen bool
 	// TLSInsecureHosts 是允许跳过证书校验的主机后缀白名单。
 	//
 	// 默认为空，即对学校系统做完整证书校验。个别学校证书链不完整时，
@@ -59,10 +53,9 @@ type Config struct {
 //	QINGJIN_ADDR            监听地址（默认 :8090；单用户模式默认 127.0.0.1:8090）
 //	QINGJIN_DATA_DIR        数据目录（默认 ./data）
 //	QINGJIN_SECRET          32 字节密钥（base64），不填则自动生成到 <data>/secret.key
-//	QINGJIN_ADMIN_USER      管理员用户名（默认空，即首次访问时注册）
-//	QINGJIN_ADMIN_PASS      管理员密码
+//	QINGJIN_ADMIN_USER      初始管理员用户名（默认空；空库需配置本变量与下方强密码才会建号）
+//	QINGJIN_ADMIN_PASS      初始管理员密码（至少 12 位，含大写/小写/数字/符号中至少三类）
 //	QINGJIN_MULTI_USER      多用户/账号体系开关（默认 false=单用户直开；服务器多人用设为 true）
-//	QINGJIN_REGISTER_OPEN   是否允许自助注册（默认 false：仅首次初始化可注册）
 //	QINGJIN_TLS_INSECURE_HOSTS  允许跳过证书校验的主机后缀，逗号分隔（默认空=严格校验）
 func Load() (*Config, error) {
 	multiUser := envBool("QINGJIN_MULTI_USER", false)
@@ -92,7 +85,6 @@ func Load() (*Config, error) {
 		SingleUser:       !multiUser,
 		AdminUser:        strings.TrimSpace(os.Getenv("QINGJIN_ADMIN_USER")),
 		AdminPass:        os.Getenv("QINGJIN_ADMIN_PASS"),
-		RegisterOpen:     envBool("QINGJIN_REGISTER_OPEN", false),
 		TLSInsecureHosts: splitList(os.Getenv("QINGJIN_TLS_INSECURE_HOSTS")),
 	}, nil
 }

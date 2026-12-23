@@ -67,6 +67,14 @@ func writeError(w http.ResponseWriter, err error) {
 		respondJSON(w, 404, envelope{OK: false, Error: &errObj{Code: "not_found", Message: "记录不存在"}})
 		return
 	}
+	if errors.Is(err, store.ErrQuotaExhausted) {
+		respondJSON(w, 403, envelope{OK: false, Error: &errObj{Code: "quota_exhausted", Message: err.Error()}})
+		return
+	}
+	if errors.Is(err, store.ErrUserBanned) {
+		respondJSON(w, 403, envelope{OK: false, Error: &errObj{Code: "user_banned", Message: err.Error()}})
+		return
+	}
 	respondJSON(w, 400, envelope{OK: false, Error: &errObj{Code: "failed", Message: err.Error()}})
 }
 

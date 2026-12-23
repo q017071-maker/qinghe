@@ -14,15 +14,35 @@ import (
 // ErrNotFound 表示记录不存在。
 var ErrNotFound = errors.New("记录不存在")
 
+// ErrUserBanned 表示账号已被管理员封禁。
+var ErrUserBanned = errors.New("账号已被管理员封禁")
+
+// 用户状态常量。次数用尽不落库修改 status，而是由剩余次数实时推导：
+// 管理员增加次数后即可恢复，不需要再人工解封一次。
+const (
+	UserStatusActive = "active"
+	UserStatusBanned = "banned"
+)
+
+const currentPasswordPolicyVersion = 1
+
+const userColumns = `id, username, nickname, password_hash, role, theme, created_at,
+	remaining_uses, status, password_policy_version`
+
 // User 是平台用户。
 type User struct {
-	ID           int64  `json:"id"`
-	Username     string `json:"username"`
-	Nickname     string `json:"nickname"`
-	Role         string `json:"role"`
-	Theme        string `json:"theme"`
-	CreatedAt    string `json:"createdAt"`
-	PasswordHash string `json:"-"`
+	ID                 int64  `json:"id"`
+	Username           string `json:"username"`
+	Nickname           string `json:"nickname"`
+	Role               string `json:"role"`
+	Theme              string `json:"theme"`
+	CreatedAt          string `json:"createdAt"`
+	RemainingUses      int    `json:"remainingUses"`
+	Status             string `json:"status"`
+	Unlimited          bool   `json:"unlimited"`
+	MustChangePassword bool   `json:"mustChangePassword"`
+	PasswordHash       string `json:"-"`
+	PasswordVersion    int    `json:"-"`
 }
 
 // CreateUser 新建用户。
@@ -48,7 +68,7 @@ func (db *DB) CreateUser(ctx context.Context, username, nickname, passwordHash s
 // UserByID 按 ID 查询用户。
 func (db *DB) UserByID(ctx context.Context, id int64) (*User, error) {
 	row := db.QueryRowContext(ctx, `
-		SELECT id, username, nickname, password_hash, role, theme, created_at
+		SELECT `+userColumns+`
 		FROM users WHERE id = ?`, id)
 	return scanUser(row)
 }
@@ -56,7 +76,7 @@ func (db *DB) UserByID(ctx context.Context, id int64) (*User, error) {
 // UserByUsername 按用户名查询（登录用）。
 func (db *DB) UserByUsername(ctx context.Context, username string) (*User, error) {
 	row := db.QueryRowContext(ctx, `
-		SELECT id, username, nickname, password_hash, role, theme, created_at
+		SELECT `+userColumns+`
 		FROM users WHERE username = ?`, normalize(username))
 	return scanUser(row)
 }
@@ -64,21 +84,27 @@ func (db *DB) UserByUsername(ctx context.Context, username string) (*User, error
 // FirstUser 返回最早创建的用户（单用户模式落到已有数据时使用）。
 func (db *DB) FirstUser(ctx context.Context) (*User, error) {
 	row := db.QueryRowContext(ctx, `
-		SELECT id, username, nickname, password_hash, role, theme, created_at
+		SELECT `+userColumns+`
 		FROM users ORDER BY id LIMIT 1`)
 	return scanUser(row)
 }
 
-func scanUser(row *sql.Row) (*User, error) {
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanUser(row rowScanner) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.Nickname, &u.PasswordHash, &u.Role,
-		&u.Theme, &u.CreatedAt)
+		&u.Theme, &u.CreatedAt, &u.RemainingUses, &u.Status, &u.PasswordVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	u.Unlimited = u.Role == "admin"
+	u.MustChangePassword = u.Unlimited && u.PasswordVersion < currentPasswordPolicyVersion
 	return &u, nil
 }
 
@@ -97,8 +123,34 @@ func (db *DB) UpdateUserTheme(ctx context.Context, userID int64, theme string) e
 
 // UpdateUserPassword 更新密码哈希。
 func (db *DB) UpdateUserPassword(ctx context.Context, userID int64, hash string) error {
-	_, err := db.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
+	_, err := db.ExecContext(ctx,
+		`UPDATE users SET password_hash = ?, password_policy_version = ? WHERE id = ?`,
+		hash, currentPasswordPolicyVersion, userID)
 	return err
+}
+
+// MarkPasswordPolicyCurrent 标记账号的密码已经满足当前策略。
+// 用于首次通过可信入口（环境变量/首次初始化）创建的管理员，避免首次登录强制改密。
+func (db *DB) MarkPasswordPolicyCurrent(ctx context.Context, userID int64) error {
+	_, err := db.ExecContext(ctx, `UPDATE users SET password_policy_version = ? WHERE id = ?`,
+		currentPasswordPolicyVersion, userID)
+	return err
+}
+
+// UpdateUserStatus 设置账号状态（active / banned）。
+func (db *DB) UpdateUserStatus(ctx context.Context, userID int64, status string) error {
+	if status != UserStatusActive && status != UserStatusBanned {
+		return errors.New("未知用户状态：" + status)
+	}
+	res, err := db.ExecContext(ctx,
+		`UPDATE users SET status = ? WHERE id = ? AND role <> 'admin'`, status, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("不能修改管理员账号或账号不存在")
+	}
+	return nil
 }
 
 // DeleteOtherSessions 删除该用户除 keepToken 之外的全部会话（改密后调用）。

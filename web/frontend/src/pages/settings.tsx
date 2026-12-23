@@ -11,13 +11,16 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInfo, useUser } from "@/hooks/use-auth";
 import { useTheme } from "@/lib/theme";
-import { QQ_GROUP_URL } from "@/lib/links";
+import { QQ_GROUP_URL, UPSTREAM_REPO_URL } from "@/lib/links";
 import { api } from "@/api";
 import { useToast } from "@/hooks/use-toast";
 import { setToken } from "@/api/client";
 import type { AdminConfig } from "@/lib/types";
+import { AdminUsersPanel } from "@/components/quota-admin";
+import { MyUsagePanel } from "@/components/my-usage";
+import { SourceLink } from "@/components/source-link";
 
-const TABS = ["appearance", "security", "admin", "about"] as const;
+const TABS = ["appearance", "security", "usage", "admin", "about"] as const;
 type Tab = (typeof TABS)[number];
 
 export function SettingsPage() {
@@ -46,7 +49,8 @@ export function SettingsPage() {
   const changePassword = async () => {
     setPwError("");
     if (!oldPass) return setPwError("请输入当前密码");
-    if (newPass.length < 6) return setPwError("新密码至少 6 位");
+    const minLen = user?.role === "admin" ? 12 : 8;
+    if (newPass.length < minLen) return setPwError(`新密码至少 ${minLen} 位`);
     setBusy(true);
     try {
       const res = await api.changePassword(oldPass, newPass);
@@ -72,12 +76,19 @@ export function SettingsPage() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => switchTab(v as Tab)}>
-        <TabsList className="grid !h-auto w-full auto-rows-fr grid-cols-2 gap-1 bg-[color:var(--subtle)] p-1 sm:grid-cols-4">
+        <TabsList
+          className={`grid !h-auto w-full auto-rows-fr grid-cols-2 gap-1 bg-[color:var(--subtle)] p-1 ${
+            isAdmin ? "sm:grid-cols-5" : "sm:grid-cols-4"
+          }`}
+        >
           <TabsTrigger value="appearance" className="h-auto px-2 py-1.5 sm:px-6">
             外观
           </TabsTrigger>
           <TabsTrigger value="security" className="h-auto px-2 py-1.5 sm:px-6">
             安全
+          </TabsTrigger>
+          <TabsTrigger value="usage" className="h-auto px-2 py-1.5 sm:px-6">
+            次数
           </TabsTrigger>
           {isAdmin && (
             <TabsTrigger value="admin" className="h-auto px-2 py-1.5 sm:px-6">
@@ -173,7 +184,7 @@ export function SettingsPage() {
                     type="password"
                     value={newPass}
                     onChange={(e) => setNewPass(e.target.value)}
-                    placeholder="至少 6 位"
+                    placeholder={user?.role === "admin" ? "至少 12 位，至少三类字符" : "至少 8 位"}
                     autoComplete="new-password"
                   />
                 </Field>
@@ -186,10 +197,18 @@ export function SettingsPage() {
           )}
         </TabsContent>
 
+        {/* 自己的次数与流水；所有登录用户可读，但接口只按会话 userID 过滤 */}
+        <TabsContent value="usage" className="m-0 space-y-5">
+          <MyUsagePanel />
+        </TabsContent>
+
         {/* 管理员（role=admin 或单用户模式；其他人不可见也进不来） */}
         {isAdmin && (
           <TabsContent value="admin" className="m-0 space-y-5">
-            <AdminPanel />
+            <div className="space-y-5">
+              <AdminUsersPanel />
+              <AdminPanel />
+            </div>
           </TabsContent>
         )}
 
@@ -200,6 +219,19 @@ export function SettingsPage() {
               <CardTitle className="text-base">关于</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+                <div className="min-w-0">
+                  <p className="font-semibold">获取青禾完整源码</p>
+                  <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                    这是基于{" "}
+                    <a href={UPSTREAM_REPO_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                      原项目 Qjrxy
+                    </a>{" "}
+                    的修改版，完整修改后的源码按 AGPL-3.0 公开。
+                  </p>
+                </div>
+                <SourceLink />
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-muted-foreground tracking-label text-[10px] font-medium uppercase">当前版本</p>
@@ -450,25 +482,15 @@ function AdminPanel() {
                 // 单用户本地用户的密码是随机生成且从未展示的，
                 // 不设一个可用密码，开启后会话一丢就登不回来。
                 const pwd = window.prompt(
-                  "开启多用户前，请为当前账号设置一个登录密码（至少 6 位，请牢记）：",
+                  "开启多用户前，请为当前管理员设置强密码（至少 12 位，包含大写、小写、数字、符号中至少三类）：",
                 );
                 if (pwd === null) return;
-                if (pwd.trim().length < 6) {
-                  toast({ title: "管理员密码至少 6 位", variant: "destructive" });
+                if (pwd.trim().length < 12) {
+                  toast({ title: "管理员密码至少 12 位", variant: "destructive" });
                   return;
                 }
                 void save({ multiUser: true, adminPassword: pwd.trim() }, "已切换到多用户模式");
               }}
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">允许自助注册</p>
-              <p className="text-muted-foreground text-xs">多用户模式下，登录页出现注册入口</p>
-            </div>
-            <Switch
-              checked={cfg?.server.registerOpen ?? false}
-              onCheckedChange={(v) => void save({ registerOpen: v }, v ? "自助注册已开启" : "自助注册已关闭")}
             />
           </div>
         </CardContent>

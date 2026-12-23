@@ -30,9 +30,8 @@ type testEnv struct {
 func newEnv(t *testing.T) *testEnv {
 	t.Helper()
 	cfg := &config.Config{
-		Addr:         ":0",
-		SecretKey:    bytes.Repeat([]byte{7}, 32),
-		RegisterOpen: true, // 多用户用例需要在同一实例内注册多个账号
+		Addr:      ":0",
+		SecretKey: bytes.Repeat([]byte{7}, 32),
 	}
 	return newEnvWith(t, cfg)
 }
@@ -53,7 +52,7 @@ func newEnvWith(t *testing.T, cfg *config.Config) *testEnv {
 	t.Cleanup(srv.Close)
 
 	env := &testEnv{srv: srv, db: db, svc: svc}
-	if cfg.RegisterOpen {
+	if !cfg.SingleUser {
 		// 首个注册用户自动成为管理员（admin 接口的权限测试依赖这一点）
 		env.register(t, "apiuser", "secret123")
 	}
@@ -95,15 +94,19 @@ func (e *testEnv) do(t *testing.T, method, path string, body any, token string) 
 
 func (e *testEnv) register(t *testing.T, username, password string) {
 	t.Helper()
-	status, body := e.do(t, http.MethodPost, "/api/auth/register",
-		map[string]string{"username": username, "password": password, "nickname": "测试"}, "")
-	if status != http.StatusCreated {
-		t.Fatalf("注册失败：%d %v", status, body)
+
+	// 公开注册已关闭。测试夹具通过内部 service 直接造账号（首个自动为管理员），
+	// 后续账号仍然走真实的密码校验与登录接口。
+	user, err := e.svc.Register(context.Background(), username, password, "测试")
+	if err != nil {
+		t.Fatalf("创建测试用户失败：%v", err)
 	}
-	data, _ := body["data"].(map[string]any)
-	token, _ := data["token"].(string)
+	_, token, err := e.svc.Login(context.Background(), user.Username, password)
+	if err != nil {
+		t.Fatalf("测试用户登录失败：%v", err)
+	}
 	if token == "" {
-		t.Fatalf("注册未返回 token：%v", body)
+		t.Fatal("测试用户登录未返回 token")
 	}
 	e.token = token
 }
@@ -236,19 +239,19 @@ func TestChangePassword(t *testing.T) {
 	env := newEnv(t)
 
 	status, _ := env.do(t, http.MethodPost, "/api/auth/password",
-		map[string]string{"oldPassword": "wrong", "newPassword": "newpass123"}, env.token)
+		map[string]string{"oldPassword": "wrong", "newPassword": "NewPass123!xy"}, env.token)
 	if status != http.StatusBadRequest {
 		t.Errorf("原密码错误应返回 400，得到 %d", status)
 	}
 
 	status, _ = env.do(t, http.MethodPost, "/api/auth/password",
-		map[string]string{"oldPassword": "secret123", "newPassword": "newpass123"}, env.token)
+		map[string]string{"oldPassword": "secret123", "newPassword": "NewPass123!xy"}, env.token)
 	if status != http.StatusOK {
 		t.Fatalf("改密失败：%d", status)
 	}
 
 	status, _ = env.do(t, http.MethodPost, "/api/auth/login",
-		map[string]string{"username": "apiuser", "password": "newpass123"}, "")
+		map[string]string{"username": "apiuser", "password": "NewPass123!xy"}, "")
 	if status != http.StatusOK {
 		t.Errorf("新密码应可登录，得到 %d", status)
 	}
@@ -259,7 +262,7 @@ func TestDeviceTicketRequiresOwnership(t *testing.T) {
 	env := newEnv(t)
 
 	// 另一个用户
-	other := &testEnv{srv: env.srv}
+	other := &testEnv{srv: env.srv, db: env.db, svc: env.svc}
 	other.register(t, "otheruser", "secret123")
 
 	status, _ := other.do(t, http.MethodPost, "/api/accounts/1/device-ticket", map[string]any{}, other.token)
@@ -305,17 +308,13 @@ func TestEnvelopeShape(t *testing.T) {
 	}
 }
 
-// TestRegisterClosedByDefault 校验默认配置下，注册口在首个账号创建后自动关闭。
-//
-// 公网实例被陌生人注册占用的根源就在这里：早期实现不设任何门，
-// 任何人扫到端口都能注册并把账号挂到别人的服务器上。
+// TestRegisterClosedByDefault 校验公开注册永久关闭：空库也不能自助注册。
 func TestRegisterClosedByDefault(t *testing.T) {
 	dir := t.TempDir()
 	cfg := &config.Config{
 		Addr:      ":0",
 		DataDir:   dir,
 		SecretKey: bytes.Repeat([]byte{9}, 32),
-		// 故意不设置 RegisterOpen：走默认的「仅首次初始化可注册」
 	}
 	db, err := store.Open(filepath.Join(dir, "closed.db"))
 	if err != nil {
@@ -328,17 +327,16 @@ func TestRegisterClosedByDefault(t *testing.T) {
 	t.Cleanup(srv.Close)
 	env := &testEnv{srv: srv, db: db, svc: svc}
 
-	// 库里没有用户：允许创建第一个账号
-	env.register(t, "firstuser", "secret123")
-
+	// 即使库里还没有用户，公开注册也必须关闭；管理员只能通过部署配置或
+	// 已有管理员在后台开通普通用户。
 	status, body := env.do(t, http.MethodPost, "/api/auth/register",
 		map[string]string{"username": "intruder", "password": "secret123"}, "")
 	if status != http.StatusForbidden {
 		t.Fatalf("第二个账号应被拒绝注册，得到 %d %v", status, body)
 	}
 	errObj, _ := body["error"].(map[string]any)
-	if errObj["code"] != "register_closed" {
-		t.Errorf("错误码应为 register_closed，得到 %v", errObj)
+	if errObj["code"] != "registration_closed" {
+		t.Errorf("错误码应为 registration_closed，得到 %v", errObj)
 	}
 }
 
@@ -379,7 +377,7 @@ func TestChangePasswordRevokesOtherSessions(t *testing.T) {
 	}
 
 	status, _ := env.do(t, http.MethodPost, "/api/auth/password",
-		map[string]string{"oldPassword": "secret123", "newPassword": "newpass123"}, env.token)
+		map[string]string{"oldPassword": "secret123", "newPassword": "NewPass123!xy"}, env.token)
 	if status != http.StatusOK {
 		t.Fatalf("改密失败：%d", status)
 	}

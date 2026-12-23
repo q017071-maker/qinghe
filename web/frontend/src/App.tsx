@@ -8,6 +8,7 @@ import { UNAUTHORIZED_EVENT, getToken } from "@/api/client";
 import { queryClient } from "@/lib/query-client";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ForcePasswordChange } from "@/components/force-password-change";
 
 // 除首页外的页面按需加载：首屏只解析首页 + 布局，弱机上首次可交互明显更快。
 const AccountsPage = lazy(() => import("@/pages/accounts").then((m) => ({ default: m.AccountsPage })));
@@ -36,6 +37,9 @@ function Gate({ children }: { children: React.ReactNode }) {
     // 单用户模式下 me() 失败说明服务端异常，给重试入口而不是跳登录页（跳过去也是循环）
     if (single) return <LoadError onRetry={() => void refetch()} />;
     return <Navigate to="/login" replace />;
+  }
+  if (!single && user.mustChangePassword) {
+    return <ForcePasswordChange user={user} />;
   }
   return <>{children}</>;
 }

@@ -4,7 +4,7 @@
 package server
 
 import (
-	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -12,6 +12,7 @@ import (
 	"qjrxy/internal/cpdaily"
 	"qjrxy/internal/diag"
 	"qjrxy/internal/secure"
+	"qjrxy/internal/store"
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -41,61 +42,17 @@ func (s *Server) handleSelfTest(w http.ResponseWriter, r *http.Request) {
 	writeData(w, status, result)
 }
 
-type registerRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Nickname string `json:"nickname"`
-}
-
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
-	// 单用户模式没有账号体系：前端根本不会进登录页，注册口直接关闭，
-	// 避免有人对无鉴权的本地实例发起注册。
+	// 自助注册已永久关闭：普通账号只能由已登录的管理员在后台创建。
+	// 单用户模式没有账号体系，保留原有错误码方便前端/旧客户端判断。
 	if s.svc.Config().SingleUser {
 		writeError(w, &APIError{Status: http.StatusForbidden, Code: "single_user", Message: "单用户模式无需注册，打开即用；服务器多人使用请设置 QINGJIN_MULTI_USER=true"})
 		return
 	}
-	var req registerRequest
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, err)
-		return
-	}
-	// 注册口默认只在「库里还没有任何用户」时开放（首次初始化），
-	// 之后自动关闭，避免公网实例被陌生人注册占用。
-	// 需要多人自助注册的场景显式设置 QINGJIN_REGISTER_OPEN=true。
-	if allowed, reason := s.registerAllowed(r.Context()); !allowed {
-		writeError(w, &APIError{Status: http.StatusForbidden, Code: "register_closed", Message: reason})
-		return
-	}
-	if ok, wait := s.registerLimiter.allow(authLimitKey(r, req.Username), time.Now()); !ok {
-		writeError(w, tooMany(wait))
-		return
-	}
-	user, err := s.svc.Register(r.Context(), req.Username, req.Password, req.Nickname)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	token, err := s.issueSession(r, user.ID)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeData(w, http.StatusCreated, map[string]any{"user": user, "token": token})
-}
-
-// registerAllowed 判断当前是否允许注册。
-func (s *Server) registerAllowed(ctx context.Context) (bool, string) {
-	if s.svc.Config().RegisterOpen {
-		return true, ""
-	}
-	count, err := s.svc.DB().CountUsers(ctx)
-	if err != nil {
-		return false, "暂时无法确认注册状态，请稍后重试"
-	}
-	if count == 0 {
-		return true, "" // 首次初始化：允许创建第一个账号
-	}
-	return false, "注册已关闭：本实例仅限受邀使用。如需开放自助注册，请设置 QINGJIN_REGISTER_OPEN=true"
+	writeError(w, &APIError{
+		Status: http.StatusForbidden, Code: "registration_closed",
+		Message: "自助注册已关闭，请联系管理员在后台开通账号",
+	})
 }
 
 type loginRequest struct {
@@ -146,8 +103,18 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
+		if errors.Is(err, store.ErrUserBanned) {
+			writeError(w, err)
+			return
+		}
 		writeError(w, unauthorized("未登录"))
 		return
+	}
+	if s.svc.Config().SingleUser && user.MustChangePassword {
+		// 单用户本地模式没有需要人工设置的登录密码，不能把本地自用锁死。
+		copy := *user
+		copy.MustChangePassword = false
+		user = &copy
 	}
 	writeData(w, http.StatusOK, map[string]any{"user": user})
 }
