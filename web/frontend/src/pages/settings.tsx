@@ -219,19 +219,6 @@ export function SettingsPage() {
               <CardTitle className="text-base">关于</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-                <div className="min-w-0">
-                  <p className="font-semibold">获取青禾完整源码</p>
-                  <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                    这是基于{" "}
-                    <a href={UPSTREAM_REPO_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                      原项目 Qjrxy
-                    </a>{" "}
-                    的修改版，完整修改后的源码按 AGPL-3.0 公开。
-                  </p>
-                </div>
-                <SourceLink />
-              </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-muted-foreground tracking-label text-[10px] font-medium uppercase">当前版本</p>
@@ -264,6 +251,13 @@ export function SettingsPage() {
                 本项目按「现状」提供，不附任何担保；请仅用于本人所有或已获授权的账号，
                 并在符合所在学校规定与当地法律法规的前提下使用。
               </p>
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                青禾是基于{" "}
+                <a href={UPSTREAM_REPO_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  原项目 Qjrxy
+                </a>{" "}
+                的修改版，与原项目官方无隶属关系。
+              </p>
               <div className="flex gap-2 pt-1">
                 <a href="/api/selftest" target="_blank" rel="noreferrer">
                   <Button variant="outline" size="sm">
@@ -275,6 +269,9 @@ export function SettingsPage() {
                     界面设计致谢
                   </Button>
                 </a>
+              </div>
+              <div className="flex justify-end">
+                <SourceLink />
               </div>
             </CardContent>
           </Card>

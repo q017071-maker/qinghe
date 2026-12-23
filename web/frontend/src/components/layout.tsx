@@ -369,7 +369,7 @@ function VersionFooter() {
           </span>
         </div>
       )}
-      <SourceLink compact className="mt-0.5 w-full" />
+      <SourceLink className="mt-1 self-start px-0.5" />
     </div>
   );
 }

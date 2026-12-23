@@ -8,7 +8,6 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { HexagonBackground } from "@/components/ui/hexagon-background";
 import { useInfo, useLogin } from "@/hooks/use-auth";
-import { SourceLink } from "@/components/source-link";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -75,9 +74,6 @@ export function LoginPage() {
           <p className="text-muted-foreground mt-4 text-center text-xs leading-relaxed">
             账号由管理员在后台开通，不开放自助注册。
           </p>
-          <div className="mt-3 flex justify-center">
-            <SourceLink />
-          </div>
         </CardContent>
       </Card>
 
