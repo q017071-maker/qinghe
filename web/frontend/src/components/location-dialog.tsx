@@ -116,7 +116,7 @@ export function LocationDialog({
       fillCoord(
         range.lon,
         range.lat,
-        `已从「${range.taskName}」读取签到点${range.radius ? `，半径约 ${Math.round(range.radius)} 米` : ""}，确认后保存`,
+        `${range.cached ? "今日暂无查寝任务，已复用「" + range.taskName + "」的位置" : "已从「" + range.taskName + "」读取签到点"}${range.radius ? `，半径约 ${Math.round(range.radius)} 米` : ""}，确认后保存`,
       );
       if (range.address) setAddress(range.address);
     } catch (e) {

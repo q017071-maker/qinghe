@@ -135,6 +135,16 @@ CREATE TABLE IF NOT EXISTS account_tasks (
 	UNIQUE(account_id, kind, sign_instance_wid)
 );
 
+CREATE TABLE IF NOT EXISTS account_sign_ranges (
+	account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+	lon        REAL NOT NULL,
+	lat        REAL NOT NULL,
+	radius     REAL NOT NULL DEFAULT 0,
+	address    TEXT NOT NULL DEFAULT '',
+	task_name  TEXT NOT NULL DEFAULT '',
+	updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS plans (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

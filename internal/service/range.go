@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"qjrxy/internal/cpdaily"
@@ -26,6 +27,8 @@ type SignRange struct {
 	EndTime         string  `json:"endTime"`
 	// Applied 表示已写入账号
 	Applied bool `json:"applied"`
+	// Cached 表示当前没有今日任务，复用的是已保存位置或此前学校下发的签到点。
+	Cached bool `json:"cached,omitempty"`
 }
 
 // FetchSignRange 从服务端的查寝任务详情里读取签到点坐标与半径。
@@ -43,7 +46,11 @@ func (s *Service) FetchSignRange(ctx context.Context, userID, accountID int64) (
 	// 智慧学工（如安徽粮食工程职业学院）的查寝数据在 getKqInfo，
 	// 不走旧的 wec-counselor-attendance-apps；旧接口会回 404 HTML 登录页。
 	if baseURL := cpdaily.SmartDormBaseURL(account.Host); baseURL != "" {
-		return s.fetchSmartDormSignRange(ctx, account, baseURL)
+		rng, err := s.fetchSmartDormSignRange(ctx, account, baseURL)
+		if err == nil {
+			s.rememberSignRange(ctx, account.ID, rng)
+		}
+		return rng, err
 	}
 
 	client := s.clientFor(account)
@@ -53,7 +60,7 @@ func (s *Service) FetchSignRange(ctx context.Context, userID, accountID int64) (
 		return nil, fmt.Errorf("获取查寝任务失败：%w", err)
 	}
 	if len(tasks) == 0 {
-		return nil, errors.New("当前没有查寝任务，无法获取签到范围")
+		return s.fallbackSignRange(ctx, account)
 	}
 
 	// 优先选有签到点的任务
@@ -72,7 +79,7 @@ func (s *Service) FetchSignRange(ctx context.Context, userID, accountID int64) (
 		}
 	}
 	if picked == nil || pickedDetail == nil {
-		return nil, errors.New("该任务没有固定签到点，无法自动获取位置")
+		return s.fallbackSignRange(ctx, account)
 	}
 
 	place := pickedDetail.SignPlaces[0]
@@ -86,7 +93,60 @@ func (s *Service) FetchSignRange(ctx context.Context, userID, accountID int64) (
 		BeginTime:       picked.StartTime,
 		EndTime:         picked.EndTime,
 	}
+	s.rememberSignRange(ctx, account.ID, result)
 	return result, nil
+}
+
+// rememberSignRange 缓存学校最近一次下发的签到点，仅供之后“今日暂无任务”时复用。
+// 缓存写失败不影响本次读取结果。
+func (s *Service) rememberSignRange(ctx context.Context, accountID int64, rng *SignRange) {
+	if rng == nil || !usableStoredPosition(rng.Lon, rng.Lat) {
+		return
+	}
+	err := s.db.SaveSignRange(ctx, &store.SignRangeCache{
+		AccountID: accountID, Lon: rng.Lon, Lat: rng.Lat, Radius: rng.Radius,
+		Address: rng.Address, TaskName: rng.TaskName,
+	})
+	if err != nil {
+		log.Printf("缓存学校签到点失败：account=%d err=%v", accountID, err)
+	}
+}
+
+// fallbackSignRange 在没有当日查寝任务时，优先复用账号已保存的位置，
+// 其次复用此前从学校任务读取并缓存的签到点。两者都没有时明确提示需要手动保存一次。
+func (s *Service) fallbackSignRange(ctx context.Context, account *store.Account) (*SignRange, error) {
+	if usableStoredPosition(account.Lon, account.Lat) {
+		return &SignRange{
+			TaskName: "账号已保存的签到位置",
+			Lon:      account.Lon,
+			Lat:      account.Lat,
+			Address:  account.Address,
+			Cached:   true,
+		}, nil
+	}
+	cached, err := s.db.SignRangeByAccount(ctx, account.ID)
+	if err == nil && cached != nil && usableStoredPosition(cached.Lon, cached.Lat) {
+		name := strings.TrimSpace(cached.TaskName)
+		if name == "" {
+			name = "上次学校下发的签到点"
+		}
+		return &SignRange{
+			TaskName: name,
+			Lon:      cached.Lon,
+			Lat:      cached.Lat,
+			Radius:   cached.Radius,
+			Address:  cached.Address,
+			Cached:   true,
+		}, nil
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	return nil, errors.New("当前没有查寝任务，也没有可复用的历史位置；请手动填写并保存一次位置，之后无任务时也可直接复用")
+}
+
+func usableStoredPosition(lon, lat float64) bool {
+	return lon != 0 && lat != 0 && lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90
 }
 
 // fetchSmartDormSignRange 从智慧学工下发的打卡点里读取位置。

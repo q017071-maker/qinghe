@@ -299,6 +299,8 @@ export interface SignRange {
   beginTime: string;
   endTime: string;
   applied: boolean;
+  /** 今日暂无任务，复用的是已保存位置或此前学校下发的签到点 */
+  cached?: boolean;
 }
 
 /** 签到验证码等用户人工点选：后端已把 9 张候选图拼成一张九宫格 */
