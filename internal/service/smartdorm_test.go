@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"qjrxy/internal/cpdaily"
+	"qjrxy/internal/store"
 )
 
 func TestSmartDormTaskFromState(t *testing.T) {
@@ -34,6 +35,30 @@ func TestSmartDormTaskFromStateSigned(t *testing.T) {
 	got := smartDormTaskFromState(&cpdaily.SmartDormState{HasSigned: true, Date: "2026-12-23", Dorm: "测试宿舍楼"})[0]
 	if got.Status != "done" || got.SignStatus != "4" {
 		t.Fatalf("signed task = %+v", got)
+	}
+}
+
+func TestSmartDormSignRangeFromState(t *testing.T) {
+	state := &cpdaily.SmartDormState{
+		InDate: true, Date: "2026-12-23", StartClock: "22:00", EndClock: "22:30:00",
+		IsInList: true, Dorm: "测试宿舍楼",
+		Points: []cpdaily.SmartDormPoint{
+			{Name: "其他宿舍楼", Long: 116, Lat: 39, Radius: 100},
+			{Name: "测试宿舍楼", Long: 117.396275, Lat: 31.917263, Radius: 150},
+		},
+	}
+	rng, err := smartDormSignRangeFromState(state, &store.Account{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rng.Lon != 117.396275 || rng.Lat != 31.917263 || rng.Radius != 150 || rng.Address != "测试宿舍楼" {
+		t.Fatalf("range = %+v", rng)
+	}
+	if rng.TaskName != "智能查寝 · 测试宿舍楼" || rng.SignInstanceWID != "smartdorm:2026-12-23" {
+		t.Fatalf("identity = %+v", rng)
+	}
+	if rng.BeginTime != "2026-12-23 22:00" || rng.EndTime != "2026-12-23 22:30" {
+		t.Fatalf("window = %+v", rng)
 	}
 }
 
