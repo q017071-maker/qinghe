@@ -888,6 +888,7 @@ func (s *Service) SyncTasks(ctx context.Context, userID, accountID int64) ([]sto
 	_ = s.db.UpdateAccountSession(ctx, account.ID, encodeCookies(client.Cookies()), "authorized")
 
 	cached := make([]store.Task, 0, len(tasks))
+	previous, _ := s.db.TasksByAccount(ctx, account.ID)
 	for _, t := range tasks {
 		cached = append(cached, store.Task{
 			AccountID:       account.ID,
@@ -906,6 +907,14 @@ func (s *Service) SyncTasks(ctx context.Context, userID, accountID int64) ([]sto
 			SignStatus:      t.SignStatus,
 			SignStatusText:  t.SignStatusText,
 		})
+	}
+	// 旧版辅导猫的请假/销假数据与查寝、签到不在同一条列表里。读取失败不能
+	// 影响已经成功同步的查寝任务，也不能把之前拉到的请假记录清空。
+	if leaveRecs, lerr := client.FetchLegacyLeaveRecords(ctx, account.Host); lerr != nil {
+		log.Printf("[leave] 账号 %d 拉取请假/销假失败：%v", account.ID, lerr)
+		cached = appendPreservedKinds(cached, previous, smartLeaveKind, smartLeaveCancelKind)
+	} else {
+		cached = append(cached, legacyLeaveTasksFromRecords(leaveRecs)...)
 	}
 	if err := s.db.ReplaceTasks(ctx, account.ID, cached); err != nil {
 		return nil, err
