@@ -60,10 +60,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { Account } from "@/lib/types";
 
 const NAV = [
-  { key: "dashboard", to: "/", label: "监控总览", icon: House },
-  { key: "accounts", to: "/accounts", label: "账号管理", icon: Users },
-  { key: "audit", to: "/audit", label: "执行审计", icon: ScrollText },
-  { key: "schedules", to: "/schedules", label: "调度计划", icon: CalendarClock },
+  { key: "dashboard", to: "/", label: "首页", icon: House },
+  { key: "accounts", to: "/accounts", label: "账号", icon: Users },
+  { key: "schedules", to: "/schedules", label: "执行任务", icon: CalendarClock },
+  { key: "audit", to: "/audit", label: "执行记录", icon: ScrollText },
 ];
 
 /** 账号健康度排序：需重登在最前，缺配置其次，就绪最后 */
@@ -410,7 +410,7 @@ export function Layout() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild className="h-12">
-                <Link to="/" aria-label="返回监控总览">
+                <Link to="/" aria-label="返回首页">
                   <SidebarLogo />
                 </Link>
               </SidebarMenuButton>
@@ -504,12 +504,12 @@ export function Layout() {
               <SidebarMenuButton
                 asChild
                 isActive={active("/settings") && !active("/settings/admin")}
-                tooltip="系统设置"
+                tooltip="设置"
                 className="data-[active=true]:border-[color:var(--border)] data-[active=true]:shadow-xs data-[active=true]:ring-1 data-[active=true]:ring-black/[0.02]"
               >
                 <Link to="/settings">
                   <Settings2 />
-                  <span className="group-data-[collapsible=icon]:hidden">系统设置</span>
+                  <span className="group-data-[collapsible=icon]:hidden">设置</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -519,12 +519,12 @@ export function Layout() {
                 <SidebarMenuButton
                   asChild
                   isActive={active("/settings/admin")}
-                  tooltip="管理员设置"
+                  tooltip="管理"
                   className="data-[active=true]:border-[color:var(--border)] data-[active=true]:shadow-xs data-[active=true]:ring-1 data-[active=true]:ring-black/[0.02]"
                 >
                   <Link to="/settings/admin">
                     <ShieldCheck />
-                    <span className="group-data-[collapsible=icon]:hidden">管理员设置</span>
+                    <span className="group-data-[collapsible=icon]:hidden">管理</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -591,7 +591,7 @@ export function Layout() {
                       className="cursor-pointer text-xs"
                     >
                       <Settings2 className="mr-2 size-3.5" />
-                      系统设置
+                      设置
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
