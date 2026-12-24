@@ -916,6 +916,20 @@ func (s *Service) SyncTasks(ctx context.Context, userID, accountID int64) ([]sto
 	} else {
 		cached = append(cached, legacyLeaveTasksFromRecords(leaveRecs)...)
 	}
+	// 管理员可在青禾本地把某条销假标记为已完成；学校后台没变，
+	// 但后续同步必须保留这个本地标记，不能每次又被逾期状态覆盖。
+	if resolved, rerr := s.db.LocalLeaveResolutions(ctx, account.ID); rerr != nil {
+		log.Printf("[leave] 账号 %d 读取本地销假标记失败：%v", account.ID, rerr)
+	} else if len(resolved) > 0 {
+		for i := range cached {
+			t := &cached[i]
+			if (t.Kind == smartLeaveKind || t.Kind == smartLeaveCancelKind) && resolved[t.SignWID] {
+				t.Status = "done"
+				t.SignStatusText = "已销假"
+				t.SignStatus = "4"
+			}
+		}
+	}
 	if err := s.db.ReplaceTasks(ctx, account.ID, cached); err != nil {
 		return nil, err
 	}

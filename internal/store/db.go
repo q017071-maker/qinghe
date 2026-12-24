@@ -145,6 +145,15 @@ CREATE TABLE IF NOT EXISTS account_sign_ranges (
 	updated_at TEXT NOT NULL
 );
 
+-- 仅影响青禾本地任务状态的人工处理标记；不回写学校服务器，同步时保留显示。
+CREATE TABLE IF NOT EXISTS local_leave_resolutions (
+	account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	leave_id    TEXT NOT NULL,
+	resolved_by INTEGER NOT NULL DEFAULT 0,
+	resolved_at TEXT NOT NULL,
+	PRIMARY KEY (account_id, leave_id)
+);
+
 CREATE TABLE IF NOT EXISTS plans (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
