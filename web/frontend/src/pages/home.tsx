@@ -101,7 +101,7 @@ function Metric({
     <div
       onClick={onClick}
       className={cn(
-        "rounded-2xl border border-border bg-card p-4 transition-colors",
+        "qh-metric rounded-2xl border border-border bg-card p-4 transition-colors",
         onClick && "cursor-pointer hover:border-border-strong",
       )}
     >
@@ -226,7 +226,7 @@ export function HomePage() {
           手机：标题 → 操作栏 → 花，全部竖排；操作栏在花上方单独一行，
           不和标题抢右侧空间，也不会压到花。
           pb 在手机上小一些（花带 96px），桌面留 112px 给更高的花。 */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-4 pt-4 pb-[96px] shadow-xs select-none sm:px-6 md:pb-[112px]">
+      <div className="qh-garden relative overflow-hidden rounded-2xl border border-border bg-card px-4 pt-4 pb-[96px] shadow-xs select-none sm:px-6 md:pb-[112px]">
         {/* 标题区 */}
         <div className="relative z-20 min-w-0">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -270,7 +270,7 @@ export function HomePage() {
         </div>
 
         {/* 桌面端：操作栏绝对定位到右上，与标题同一行 */}
-        <div className="absolute top-4 right-4 z-20 hidden items-center gap-2 md:flex">
+        <div className="qh-actions absolute top-4 right-4 z-20 hidden items-center gap-2 md:flex">
           <BannerActions
             needsLogin={needsLogin}
             needsDevice={needsDevice}
@@ -693,7 +693,7 @@ function DistributionCard() {
           <div className="flex items-center gap-2">
             <div className="hidden items-center gap-2.5 text-[11px] text-muted-foreground sm:flex">
               <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-[2px] bg-foreground" />
+                <span className="size-2 rounded-[2px] bg-primary" />
                 成功
               </span>
               <span className="inline-flex items-center gap-1">
@@ -724,7 +724,7 @@ function DistributionCard() {
               className="pointer-events-none absolute inset-x-0 z-0 border-t border-dashed border-success/40"
               style={{ bottom: `${26 + (avgPct / 100) * 84}px` }}
             >
-              <span className="absolute -top-4 right-0 rounded bg-success-soft px-1.5 py-0.5 font-mono text-[10px] text-success-text">
+              <span className="sr-only">
                 AVG {avg.toFixed(1)}
               </span>
             </div>
@@ -759,7 +759,7 @@ function DistributionCard() {
                     )}
                     {d.success > 0 && (
                       <div
-                        className="w-full rounded-[2px] bg-foreground/85 dark:bg-foreground/80"
+                        className="w-full rounded-[2px] bg-primary/90"
                         style={{ height: seg(d.success) }}
                       />
                     )}

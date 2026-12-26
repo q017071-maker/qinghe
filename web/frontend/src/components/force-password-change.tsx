@@ -45,8 +45,8 @@ export function ForcePasswordChange({ user }: { user: User }) {
   };
 
   return (
-    <div className="bg-canvas text-foreground flex min-h-screen items-center justify-center p-4">
-      <Card className="shadow-l3 w-full max-w-md">
+    <div className="qh-workspace flex h-full overflow-y-auto p-4">
+      <Card className="shadow-l3 m-auto w-full max-w-md shrink-0">
         <CardHeader className="text-center">
           <div className="bg-primary text-primary-foreground mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl">
             <KeyRound className="size-5" />

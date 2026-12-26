@@ -123,7 +123,7 @@ export function AuditPage() {
   return (
     <div className="view-panel space-y-5">
       {/* 标题 + 操作 */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="qh-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="tracking-headline text-2xl font-bold">执行审计</h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -132,7 +132,7 @@ export function AuditPage() {
               : "全量执行流水与调用链路"}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs select-none">
             <Switch checked={auto} onCheckedChange={setAuto} aria-label="实时刷新" />
             <span className={auto ? "text-foreground" : "text-muted-foreground"}>实时刷新</span>
@@ -200,7 +200,7 @@ export function AuditPage() {
       </div>
 
       {/* 筛选栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="qh-tools flex flex-wrap items-center justify-between gap-3">
         <Tabs value={status} onValueChange={setStatus}>
           <TabsList>
             <TabsTrigger value="all">全部</TabsTrigger>

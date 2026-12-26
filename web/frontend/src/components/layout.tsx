@@ -1,15 +1,12 @@
-// 应用布局壳：左侧固定侧栏（可收起为纯图标窄栏）+ 顶部状态条 + 主内容面板。
-//
-// 视觉语言：「灰画布 + 白卡浮层」。侧栏直接坐在画布上（同色、无边框），
-// 内容区是浮在画布上的白色面板；颜色只用来表示状态，不做装饰。
+import "./workspace.css";
 import { Outlet, useNavigate, Link, useLocation } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useUser, useInfo } from "@/hooks/use-auth";
 import { useAccounts } from "@/hooks/use-accounts";
 import { usePlans } from "@/hooks/use-plans";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { CaptchaChallengeDialog } from "@/components/captcha-challenge-dialog";
-import { LogoGlyph } from "@/components/logo-mark";
+import { QingheMark } from "@/components/qinghe-mark";
 import { useAuthStore } from "@/stores/auth-store";
 import { useLiveStore } from "@/stores/live-store";
 import {
@@ -74,27 +71,41 @@ function healthRank(a: Account) {
 }
 
 function SidebarLogo() {
-  const { open } = useSidebar();
-  // 收起时 logo 是唯一可见的品牌元素，用主色块承载；
-  // 展开时与文字并排，直接用前景色，跟随亮/暗主题。
-  // 22px 下用单字版本：四字网格会糊成一团，见 logo-mark.tsx 的注释。
-  if (open) {
-    return (
-      <div className="flex items-center gap-2.5">
-        <span className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-xl">
-          <LogoGlyph className="size-[21px]" />
-        </span>
-        <div className="leading-tight">
-          <p className="tracking-headline text-[15px] font-bold">青禾</p>
-          <p className="text-muted-foreground text-[11px] font-medium">查寝自动化</p>
-        </div>
-      </div>
-    );
-  }
+  const { open, isMobile } = useSidebar();
   return (
-    <span className="bg-primary text-primary-foreground mx-auto flex size-9 items-center justify-center rounded-xl">
-      <LogoGlyph className="size-[21px]" />
-    </span>
+    <div className="flex items-center gap-2.5">
+      <QingheMark size={open || isMobile ? 36 : 28} />
+      {(open || isMobile) && (
+        <div className="leading-tight">
+          <p className="text-xl font-bold tracking-wider">青禾</p>
+          <p className="text-muted-foreground text-[11px]">今日校园签到与查寝</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MobileNav() {
+  const { pathname, search } = useLocation();
+  const { setOpenMobile } = useSidebar();
+
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [pathname, search, setOpenMobile]);
+
+  return (
+    <nav className="qh-dock md:hidden" aria-label="主导航">
+      {[...NAV, { key: "settings", to: "/settings", label: "设置", icon: Settings2 }].map((item) => (
+        <Link
+          key={item.key}
+          to={item.to}
+          aria-current={pathname === item.to || pathname.startsWith(item.to + "/") ? "page" : undefined}
+        >
+          <item.icon size={19} aria-hidden="true" />
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -107,7 +118,7 @@ function SidebarLogo() {
  */
 function AccountSublist({ collapsed }: { collapsed: boolean }) {
   const { data: accounts = [] } = useAccounts();
-  const { open } = useSidebar();
+  const { open, isMobile } = useSidebar();
   const [keyword, setKeyword] = useState("");
   const location = useLocation();
 
@@ -128,7 +139,7 @@ function AccountSublist({ collapsed }: { collapsed: boolean }) {
       })
     : sorted;
 
-  if (!open) return null;
+  if (!open && !isMobile) return null;
 
   return (
     <div className={cn("mt-1 flex min-h-0 flex-col pl-3", collapsed && "hidden")}>
@@ -204,9 +215,10 @@ function TopBar() {
   }, []);
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--border)] bg-background/80 px-4 backdrop-blur-md sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        <SidebarTrigger className="size-8" />
+    <header className="qh-bar flex shrink-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+        <SidebarTrigger aria-label="切换侧栏" className="size-8" />
+        <span className="hidden items-center gap-1 text-base font-bold min-[380px]:flex md:hidden"><QingheMark size={24} />青禾</span>
 
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border/60 bg-success-soft px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-success-text">
@@ -222,7 +234,7 @@ function TopBar() {
             </span>
             <span className="sm:hidden">{liveStatus === "offline" ? "轮询" : "活跃"}</span>
           </span>
-          <span className="hidden items-center gap-1.5 rounded-lg bg-[color:var(--subtle)] px-2.5 py-1 font-mono text-[11px] whitespace-nowrap text-gray-600 sm:inline-flex dark:text-gray-300">
+          <span className="hidden items-center gap-1.5 rounded-lg bg-[color:var(--subtle)] px-2.5 py-1 font-mono text-[11px] whitespace-nowrap text-gray-600 lg:inline-flex dark:text-gray-300">
             <strong className="font-semibold text-gray-800 dark:text-gray-100">SQLite</strong>
             本地存储 · 单二进制
           </span>
@@ -237,6 +249,7 @@ function TopBar() {
                 variant="outline"
                 size="sm"
                 className="h-8 gap-1.5 px-3 text-xs"
+                aria-label="同步"
                 disabled={syncing}
                 onClick={() => {
                   setSyncing(true);
@@ -254,6 +267,7 @@ function TopBar() {
           <Button
             size="sm"
             className="h-8 gap-1.5 px-3 text-xs"
+            aria-label="添加账号"
             onClick={() => navigate("/accounts?create=1")}
           >
             <Plus className="size-3.5" />
@@ -266,6 +280,7 @@ function TopBar() {
                 variant="ghost"
                 size="icon"
                 className="size-8"
+                aria-label="切换外观"
                 onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
               >
                 {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -277,7 +292,7 @@ function TopBar() {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="size-8" asChild>
-                <a href="https://github.com/XTmai/Qjrxy" target="_blank" rel="noopener noreferrer">
+                <a aria-label="项目主页" href="https://github.com/XTmai/Qjrxy" target="_blank" rel="noopener noreferrer">
                   <Github className="size-4" />
                 </a>
               </Button>
@@ -297,7 +312,7 @@ function TopBar() {
  * 排障时也能一眼看出推送是否断开。收起成窄栏时退化为一个心跳圆点。
  */
 function DaemonCard() {
-  const { open } = useSidebar();
+  const { open, isMobile } = useSidebar();
   const status = useLiveStore((s) => s.status);
   const meta = {
     live: { dot: "bg-success pulse-dot", label: "实时同步", hint: "数据变化会自动更新" },
@@ -305,7 +320,7 @@ function DaemonCard() {
     offline: { dot: "bg-muted-foreground/50", label: "轮询兜底", hint: "推送已断开，每 30 秒自动刷新" },
   }[status];
 
-  if (!open) {
+  if (!open && !isMobile) {
     // 窄栏心跳点：必须和下方头像按钮同宽同位置（36px 方块，左对齐到 x=4），
     // 否则圆点会落在整栏正中、头像却在左边，看起来「歪了」。
     return (
@@ -319,10 +334,10 @@ function DaemonCard() {
   }
 
   return (
-    <div className="mx-1 mb-1 rounded-xl border border-[color:var(--border)] bg-background p-3 shadow-xs">
+    <div className="qh-daemon mx-1 mb-1 rounded-xl border border-border p-3">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="tracking-label text-[10px] font-bold whitespace-nowrap text-gray-500 uppercase dark:text-gray-400">
-          Task Daemon
+          任务服务
         </span>
         <span className={cn("size-2 shrink-0 rounded-full", meta.dot)} title={meta.hint} />
       </div>
@@ -342,11 +357,11 @@ function DaemonCard() {
 // 页脚：版本号 + 反馈群入口。用户排障时第一句往往是「你用的哪个版本」，
 // 把版本号放在常驻位置，比藏在关于页里省一次来回。
 function VersionFooter() {
-  const { open } = useSidebar();
+  const { open, isMobile } = useSidebar();
   const { data: info } = useInfo();
   const { data: user } = useUser();
   const single = info !== undefined && !info.multiUser;
-  if (!open) return null;
+  if (!open && !isMobile) return null;
   return (
     <div className="flex flex-col gap-1.5 px-2 pb-1 text-gray-500 dark:text-gray-400">
       <div className="flex items-center justify-between font-mono text-[11px]">
@@ -381,6 +396,10 @@ export function Layout() {
   const { data: info } = useInfo();
   const { data: accounts = [] } = useAccounts();
   const { data: plans = [] } = usePlans();
+  const scrollArea = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollArea.current?.scrollTo(0, 0);
+  }, [location.pathname]);
   const enabledPlanCount = plans.filter((p) => p.enabled).length;
   // 学号子列表折叠状态归壳层持有：折叠入口在「账号管理」行上
   const [sublistCollapsed, setSublistCollapsed] = useState(false);
@@ -401,7 +420,7 @@ export function Layout() {
     to === "/" ? location.pathname === "/" : location.pathname === to || location.pathname.startsWith(to + "/");
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="qh-workspace">
       <Sidebar variant="sidebar" collapsible="icon">
         {/* Header / Content / Footer 用同一套水平内边距：
             展开时 px-2，折叠成 68px 图标栏时 px-1，
@@ -420,7 +439,7 @@ export function Layout() {
 
         <SidebarContent className="px-2 pt-2 group-data-[collapsible=icon]:px-1">
           <div className="tracking-label px-2 pb-1.5 text-[10px] font-semibold text-gray-400 uppercase group-data-[collapsible=icon]:hidden dark:text-gray-500">
-            Navigation
+            导航
           </div>
 
           <SidebarMenu className="gap-1">
@@ -601,11 +620,8 @@ export function Layout() {
         </SidebarFooter>
       </Sidebar>
 
-      {/* 高度用 h-full（父级 body 已锁死 100vh）而不是 h-svh：
-          h-svh 加上 lg:my-2 的上下外边距会变成 100vh+16px，
-          于是文档本身也出现一条滚动条，和 main 的细滚动条并存。 */}
-      <SidebarInset className="flex h-full min-h-0 flex-col bg-canvas lg:my-2 lg:mr-2 lg:rounded-2xl">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-[color:var(--border)] bg-background shadow-xs lg:rounded-2xl lg:border">
+      <SidebarInset className="min-h-0 min-w-0 bg-transparent">
+        <div className="qh-body flex min-h-0 flex-1 flex-col">
           <TopBar />
           {user.role !== "admin" && !user.unlimited && user.remainingUses <= 0 && (
             <div className="border-b border-warning-border bg-warning-soft px-4 py-2 text-xs font-medium text-warning-text sm:px-6">
@@ -613,11 +629,12 @@ export function Layout() {
               <Link to="/settings/usage" className="ml-2 underline">查看我的次数</Link>
             </div>
           )}
-          <main className="thin-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-            <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+          <div ref={scrollArea} className="qh-scroll thin-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <div className="mx-auto w-full max-w-7xl">
               <Outlet />
             </div>
-          </main>
+          </div>
+          <MobileNav />
         </div>
       </SidebarInset>
 

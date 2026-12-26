@@ -216,7 +216,7 @@ export function SchedulesPage() {
 
   return (
     <div className="view-panel space-y-5">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="qh-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="tracking-headline text-2xl font-bold">调度计划</h1>
           <p className="mt-1 text-xs text-muted-foreground">

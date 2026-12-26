@@ -195,7 +195,7 @@ export function AccountsPage() {
   return (
     <div className="view-panel space-y-5">
       {/* 页面标题 + 次级操作 */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="qh-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="tracking-headline text-2xl font-bold">账号</h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -203,7 +203,7 @@ export function AccountsPage() {
             点击任意卡片打开管理抽屉
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {accounts && accounts.length > 0 && (
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={probe.isPending} onClick={probeAll}>
               {probe.isPending ? (
@@ -265,7 +265,7 @@ export function AccountsPage() {
 
       {/* 搜索 + 状态筛选胶囊 */}
       {accounts && accounts.length > 0 && (
-        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+        <div className="qh-tools flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input

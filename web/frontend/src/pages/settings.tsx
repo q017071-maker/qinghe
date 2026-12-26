@@ -28,7 +28,7 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { data: user } = useUser();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, glass, setGlass } = useTheme();
   const { data: info } = useInfo();
 
   const singleUser = info !== undefined && !info.multiUser;
@@ -66,7 +66,7 @@ export function SettingsPage() {
 
   return (
     <div className="view-panel space-y-5">
-      <div>
+      <div className="qh-heading">
         <h1 className="tracking-headline text-2xl font-bold">设置</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           当前登录：
@@ -77,25 +77,25 @@ export function SettingsPage() {
 
       <Tabs value={tab} onValueChange={(v) => switchTab(v as Tab)}>
         <TabsList
-          className={`grid !h-auto w-full auto-rows-fr grid-cols-2 gap-1 bg-[color:var(--subtle)] p-1 ${
-            isAdmin ? "sm:grid-cols-5" : "sm:grid-cols-4"
+          className={`mb-4 grid !h-auto w-full gap-1 p-1 ${
+            isAdmin ? "grid-cols-5" : "grid-cols-4"
           }`}
         >
-          <TabsTrigger value="appearance" className="h-auto px-2 py-1.5 sm:px-6">
+          <TabsTrigger value="appearance" className="h-9 px-1 text-xs sm:text-sm">
             外观
           </TabsTrigger>
-          <TabsTrigger value="security" className="h-auto px-2 py-1.5 sm:px-6">
+          <TabsTrigger value="security" className="h-9 px-1 text-xs sm:text-sm">
             安全
           </TabsTrigger>
-          <TabsTrigger value="usage" className="h-auto px-2 py-1.5 sm:px-6">
+          <TabsTrigger value="usage" className="h-9 px-1 text-xs sm:text-sm">
             次数
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="admin" className="h-auto px-2 py-1.5 sm:px-6">
+            <TabsTrigger value="admin" className="h-9 px-1 text-xs sm:text-sm">
               管理员
             </TabsTrigger>
           )}
-          <TabsTrigger value="about" className="h-auto px-2 py-1.5 sm:px-6">
+          <TabsTrigger value="about" className="h-9 px-1 text-xs sm:text-sm">
             关于
           </TabsTrigger>
         </TabsList>
@@ -108,44 +108,37 @@ export function SettingsPage() {
               <CardDescription className="text-xs">选择界面的配色方案</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {(
-                  [
-                    { key: "light", label: "浅色", bg: "bg-white", fg: "bg-neutral-200", accent: "bg-neutral-900" },
-                    { key: "dark", label: "深色", bg: "bg-neutral-900", fg: "bg-neutral-700", accent: "bg-neutral-100" },
-                  ] as const
-                ).map((t) => (
+              <div className="grid grid-cols-2 gap-3">
+                {(["light", "dark"] as const).map((key) => (
                   <button
-                    key={t.key}
+                    key={key}
                     type="button"
-                    onClick={() => setTheme(t.key)}
-                    aria-pressed={theme === t.key}
-                    className={`flex cursor-pointer flex-col items-center gap-3 rounded-2xl border p-4 text-center transition-colors ${
-                      theme === t.key
-                        ? "border-2 border-foreground bg-card"
-                        : "border border-border hover:border-border-strong"
-                    }`}
+                    className="qh-preview"
+                    onClick={() => setTheme(key)}
+                    aria-pressed={resolvedTheme === key}
                   >
-                    {/* mini 预览 */}
-                    <div className={`h-16 w-full overflow-hidden rounded-xl border border-border/50 ${t.bg}`}>
-                      <div className="flex h-full flex-col gap-1 p-2">
-                        <div className={`h-2 w-1/3 rounded-full ${t.accent}`} />
-                        <div className={`h-1.5 w-2/3 rounded-full ${t.fg}`} />
-                        <div className={`h-1.5 w-1/2 rounded-full ${t.fg} opacity-60`} />
-                        <div className={`mt-auto h-3 w-full rounded ${t.fg} opacity-40`} />
-                      </div>
-                    </div>
-                    <span className={`text-xs font-bold ${theme === t.key ? "text-foreground" : "text-muted-foreground"}`}>
-                      {t.label}
-                    </span>
-                    {theme === t.key && (
-                      <span className="rounded-full bg-foreground px-3 py-0.5 text-[11px] font-semibold text-background">
-                        当前
-                      </span>
-                    )}
+                    <span aria-hidden="true" data-preview={key} />
+                    {key === "light" ? "浅色" : "深色"}
                   </button>
                 ))}
               </div>
+              <fieldset className="mt-6 border-t border-border pt-3">
+                <legend className="pr-3 font-semibold">面板透明度</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {([["clear", "通透"], ["soft", "柔和"], ["solid", "不透明"]] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="qh-glass-option"
+                      onClick={() => setGlass(value)}
+                      aria-pressed={glass === value}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">仅在此浏览器生效。系统开启“减少透明度”时，面板保持不透明。</p>
+              </fieldset>
             </CardContent>
           </Card>
         </TabsContent>

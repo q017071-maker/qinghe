@@ -2,7 +2,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 export type Theme = "light" | "dark" | "system";
 
+type Glass = "clear" | "soft" | "solid";
+
 interface ThemeContextValue {
+  glass: Glass;
+  setGlass: (glass: Glass) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   resolvedTheme: "light" | "dark";
@@ -24,6 +28,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
     return "system";
   });
+
+  const [glass, setGlass] = useState<Glass>(() => {
+    try {
+      const value = localStorage.getItem("qinghe.glass");
+      if (value === "soft" || value === "solid") return value;
+    } catch {
+      // 隐私模式下使用默认效果。
+    }
+    return "clear";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.glass = glass;
+    try {
+      localStorage.setItem("qinghe.glass", glass);
+    } catch {
+      // 存储不可用时，本次访问仍然可以切换。
+    }
+  }, [glass]);
 
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(getSystemTheme);
 
@@ -57,7 +80,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme, glass, setGlass }}>
       {children}
     </ThemeContext.Provider>
   );
