@@ -1,0 +1,185 @@
+.page {
+  --muted-text: #546963;
+  --accent-green: #067956;
+  --control-border: #c7d8d1;
+  --tint: transparent;
+  display: flex;
+  height: 100%;
+  overflow: auto;
+  padding: 24px max(9vw, env(safe-area-inset-right)) 24px max(20px, env(safe-area-inset-left));
+  color: #152f29;
+  background: linear-gradient(var(--tint), var(--tint)),
+    url("./campus.webp") 18% 58% / cover no-repeat #d8f4e9;
+}
+
+.panel {
+  width: min(100%, 424px);
+  margin: auto 0 auto auto;
+  padding: 36px 38px 26px;
+  border: 1px solid #fff;
+  border-radius: 26px;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 18px 65px #16463826, 0 4px 14px #1646380d;
+  backdrop-filter: blur(16px);
+}
+
+.subtitle {
+  margin: 10px 0 30px;
+  color: var(--muted-text);
+  letter-spacing: .04em;
+}
+
+.panel label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted-text);
+}
+
+.control svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.75;
+}
+
+.control > svg {
+  position: absolute;
+  left: 15px;
+  pointer-events: none;
+}
+
+.control input {
+  height: 48px;
+  padding-left: 44px;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 16px;
+  border-color: var(--control-border);
+}
+
+.control input::placeholder {
+  color: var(--muted-text);
+  font-size: 14px;
+}
+
+.control input:focus {
+  border-color: var(--accent-green);
+  box-shadow: 0 0 0 3px #17b57e22;
+}
+
+.reveal {
+  position: absolute;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.reveal:hover, .control:focus-within > svg {
+  color: var(--accent-green);
+}
+
+.submit {
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: white;
+  background: linear-gradient(100deg, #07845f, #007453);
+  box-shadow: 0 5px 14px #00745329;
+}
+
+.submit:hover {
+  filter: brightness(.93);
+}
+
+.panel button:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.note, .footer {
+  text-align: center;
+  color: var(--muted-text);
+  text-wrap: balance;
+}
+
+.note {
+  margin-top: 17px;
+  font-size: 13px;
+}
+
+.footer {
+  border-top: 1px solid var(--control-border);
+  margin-top: 24px;
+  padding-top: 18px;
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+.footer svg {
+  color: var(--accent-green);
+  flex: none;
+}
+
+:global(.dark) .page {
+  --muted-text: #bfcec9;
+  --accent-green: #63d8ac;
+  --control-border: #425952;
+  --tint: #031f32a6;
+  color: #f3fcf9;
+}
+
+:global(.dark) .panel {
+  border-color: var(--control-border);
+  background: rgb(14 32 30 / 96%);
+}
+
+/* The app shell locks body scrolling. Keep this page scrollable on short screens. */
+@media (min-width: 741px) and (max-width: 1000px) {
+  .page { padding-right: max(4vw, env(safe-area-inset-right)); background-position: 29% center; }
+  .panel { width: 396px; padding-inline: 30px; }
+}
+
+@media (max-width: 740px) {
+  .page {
+    --paper: #ebf5ef;
+    --sky: max(67vw, clamp(260px, calc(100dvh - 400px), 62dvh));
+    background:
+      linear-gradient(var(--tint), var(--tint)),
+      linear-gradient(transparent 58%, var(--paper) 99%) top / 100% var(--sky) no-repeat,
+      url("./campus.webp") 15% top / auto var(--sky) no-repeat var(--paper);
+    padding: clamp(16px, calc(100dvh - 542px), 28dvh) max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
+  }
+
+  :global(.dark) .page { --paper: #193733; }
+
+  .panel {
+    margin: auto;
+    padding: 26px clamp(16px, 6vw, 32px) 20px;
+    border-radius: 22px;
+  }
+
+  .subtitle { margin: 6px 0 22px; }
+  .footer { margin-top: 18px; padding-top: 14px; }
+}
+
+@media (max-height: 630px) {
+  .page { padding-block: 16px; }
+}
+
+@media (max-width: 360px) {
+  .control input::placeholder { font-size: 12px; }
+  .note { font-size: 12px; }
+}
